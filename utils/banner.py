@@ -1,39 +1,42 @@
 """
 Banner module using rich library.
-Displays PassShield banner.
+Displays PassShield ASCII banner matching Kali / security audit CLI tools.
 """
 
-from rich.panel import Panel
-from rich.text import Text
 from rich.align import Align
 from utils.colors import console
+
+PASSHIELD_ASCII = r"""
+  ██████╗  █████╗ ███████╗███████╗██╗  ██╗██╗███████╗██╗     ██████╗ 
+  ██╔══██╗██╔══██╗██╔════╝██╔════╝██║  ██║██║██╔════╝██║     ██╔══██╗
+  ██████╔╝███████║███████╗███████╗███████║██║█████╗  ██║     ██║  ██║
+  ██╔═══╝ ██╔══██║╚════██║╚════██║██╔══██║██║██╔══╝  ██║     ██║  ██║
+  ██║     ██║  ██║███████║███████║██║  ██║██║███████╗███████╗██████╔╝
+  ╚═╝     ╚═╝  ╚═╝╚══════╝╚══════╝╚═╝  ╚═╝╚═╝╚══════╝╚══════╝╚═════╝ 
+""".strip("\n")
 
 
 def get_banner(language="en"):
     """
-    Return tool banner with rich formatting.
-
-    Args:
-        language: Language code (currently only "en" is supported).
-
-    Returns:
-        rich.panel.Panel: Rendered banner panel.
+    Return tool banner string.
     """
-    text = Text()
-    text.append("PassShield\n", style="cyan bold")
-    text.append("Strong Password Generator for Kali Linux\n", style="green")
-    text.append("Secure passwords • passphrases • presets", style="magenta")
-
-    return Panel(
-        Align.center(text),
-        border_style="cyan",
-        padding=(1, 2),
-    )
+    return PASSHIELD_ASCII
 
 
 def print_banner(language="en"):
-    """Print banner to screen."""
-    console.print(get_banner(language))
+    """Print ASCII banner to screen in security CLI tool style."""
+    colors = ["cyan", "cyan", "bright_cyan", "bright_cyan", "cyan", "blue"]
+    lines = PASSHIELD_ASCII.split("\n")
+    for i, line in enumerate(lines):
+        color = colors[i % len(colors)]
+        console.print(Align.center(line), style=f"bold {color}")
+
+    console.print()
+    console.print(Align.center("Advanced Password Generator & Cryptographic Vault"), style="bold white")
+    console.print(Align.center("For authorized security audits & personal use ONLY."), style="bold yellow")
+    console.print(Align.center("v2.1.0 • Secrets Engine • Passphrases • Breach Detection"), style="cyan")
+    console.print("---", style="dim white")
+    console.print()
 
 
 def print_menu_divider():
