@@ -1,0 +1,23 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="PassShield monochrome logo">
+  <!-- Monochrome: uses currentColor. Set color via CSS or parent. -->
+  <defs>
+    <style>
+      .fg { fill: none; stroke: currentColor; }
+      .fgfill { fill: currentColor; stroke: none; }
+      .word { fill: currentColor; font: 700 112px 'DejaVu Sans', 'Segoe UI', Arial, sans-serif; letter-spacing: 4px; }
+      .muted { fill: currentColor; font: 28px 'DejaVu Sans', 'Segoe UI', Arial, sans-serif; letter-spacing: 2px; opacity: 0.8; }
+    </style>
+  </defs>
+  <g color="#111827">
+    <g transform="translate(90,58)">
+      <path class="fg" stroke-width="8" d="M90 0 L170 28 V92 C170 145 132 186 90 204 C48 186 10 145 10 92 V28 Z"/>
+      <path class="fg" stroke-width="3" d="M90 18 L152 40 V92 C152 134 122 167 90 182 C58 167 28 134 28 92 V40 Z"/>
+      <circle class="fg" stroke-width="7" cx="90" cy="88" r="18"/>
+      <path class="fg" stroke-width="8" stroke-linecap="round" d="M90 100 L90 136"/>
+      <path class="fgfill" d="M78 136 L102 136 L96 156 L84 156 Z"/>
+    </g>
+    <text class="word" x="300" y="150">PASSHIELD</text>
+    <rect class="fgfill" x="300" y="176" width="640" height="4" rx="2" opacity="0.25"/>
+    <text class="muted" x="300" y="230">SECURE PASSWORD GENERATOR &amp; STRENGTH ANALYZER</text>
+  </g>
+</svg>

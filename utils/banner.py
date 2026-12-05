@@ -1,44 +1,48 @@
 ﻿"""
 Banner module using rich library.
-Displays PassShield ASCII banner matching Kali / security audit CLI tools.
+Displays PassShield ASCII banner (terminal security aesthetic).
 """
 
-from rich.align import Align
 from utils.colors import console
 
+VERSION = "2.1.0"
+APP_NAME = "PassShield"
+TAGLINE = "Secure Password Generator & Strength Analyzer"
+SUBTAGLINE = "For authorized security audits & personal use ONLY."
+
 PASSHIELD_ASCII = r"""
-  ██████╗  █████╗ ███████╗███████╗      ███████╗██╗  ██╗██╗███████╗██╗     ██████╗
-  ██╔══██╗██╔══██╗██╔════╝██╔════╝      ██╔════╝██║  ██║██║██╔════╝██║     ██╔══██╗
-  ██████╔╝███████║███████╗███████╗█████╗███████╗███████║██║█████╗  ██║     ██║  ██║
-  ██╔═══╝ ██╔══██║╚════██║╚════██║╚════╝╚════██║██╔══██║██║██╔══╝  ██║     ██║  ██║
-  ██║     ██║  ██║███████║███████║      ███████║██║  ██║██║███████╗███████╗██████╔╝
-  ╚═╝     ╚═╝  ╚═╝╚══════╝╚══════╝      ╚══════╝╚═╝  ╚═╝╚═╝╚══════╝╚══════╝╚═════╝
+  ██████╗  █████╗ ███████╗███████╗██╗  ██╗██╗███████╗██╗     ██████╗
+  ██╔══██╗██╔══██╗██╔════╝██╔════╝██║  ██║██║██╔════╝██║     ██╔══██╗
+  ██████╔╝███████║███████╗███████╗███████║██║█████╗  ██║     ██║  ██║
+  ██╔═══╝ ██╔══██║╚════██║╚════██║██╔══██║██║██╔══╝  ██║     ██║  ██║
+  ██║     ██║  ██║███████║███████║██║  ██║██║███████╗███████╗██████╔╝
+  ╚═╝     ╚═╝  ╚═╝╚══════╝╚══════╝╚═╝  ╚═╝╚═╝╚══════╝╚══════╝╚═════╝
 """.strip("\n")
 
 
 def get_banner(language="en"):
-    """
-    Return tool banner string.
-    """
+    """Return tool banner string."""
     return PASSHIELD_ASCII
 
 
-def print_banner(language="en"):
+def print_banner(language="en", *, compact: bool = False):
     """Print ASCII banner to screen in security CLI tool style."""
-    colors = ["cyan", "bright_cyan", "cyan", "bright_cyan", "cyan", "bright_blue"]
+    # Cyan/teal gradient with a subtle emerald touch
+    colors = ["cyan", "bright_cyan", "cyan", "bright_cyan", "cyan", "green"]
     for i, line in enumerate(PASSHIELD_ASCII.split("\n")):
         color = colors[i % len(colors)]
         console.print(line, style=f"bold {color}")
 
     console.print()
-    console.print("  PassShield (Python CLI)", style="bold white")
-    console.print("  Security Auditing & Password Analysis Framework", style="bold white")
-    console.print("  For authorized security audits & personal use ONLY.", style="bold yellow")
-    console.print("  v2.1.0 • Secrets Engine • Passphrases • Breach Detection", style="cyan")
-    console.print("  " + "─" * 66, style="dim white")
+    console.print("  [bold bright_white]PassShield[/bold bright_white] [muted](Python CLI)[/muted]  [green]⬢[/green] [muted]shield • keyhole • secure[/muted]")
+    console.print(f"  [muted]{TAGLINE}[/muted]")
+    if not compact:
+        console.print(f"  [warning]{SUBTAGLINE}[/warning]")
+        console.print(f"  [cyan]v{VERSION}[/cyan] [muted]• Secrets Engine • Passphrases • Breach Detection[/muted]")
+    console.print("  " + "─" * 66, style="dim")
     console.print()
 
 
 def print_menu_divider():
     """Print menu divider."""
-    console.print("─" * 70, style="blue")
+    console.print("  " + "─" * 66, style="dim cyan")

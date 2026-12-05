@@ -1,0 +1,16 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="PassShield icon">
+  <defs>
+    <style>
+      .bg { fill: #0B1220; }
+    </style>
+  </defs>
+  <rect class="bg" x="0" y="0" width="512" height="512" rx="96"/>
+  <g transform="translate(111,56)">
+    <path d="M145 0 L275 46 V150 C275 236 214 302 145 332 C76 302 15 236 15 150 V46 Z" fill="none" stroke="#22D3EE" stroke-width="14"/>
+    <path d="M145 30 L246 66 V150 C246 220 198 272 145 298 C92 272 44 220 44 150 V66 Z" fill="#0F2433" stroke="#06B6D4" stroke-width="5"/>
+    <circle cx="145" cy="145" r="30" fill="none" stroke="#34D399" stroke-width="12"/>
+    <path d="M145 166 L145 228" stroke="#34D399" stroke-width="14" stroke-linecap="round"/>
+    <path d="M126 228 L164 228 L154 260 L136 260 Z" fill="#34D399"/>
+  </g>
+  <text x="256" y="455" text-anchor="middle" fill="#E6F9FF" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="56" font-weight="700" letter-spacing="6">PASSHIELD</text>
+</svg>

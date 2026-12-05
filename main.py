@@ -26,7 +26,7 @@ from rich.table import Table
 from rich.prompt import Prompt
 
 from utils.colors import console, print_success, print_error, print_info, print_warning, configure_console
-from utils.banner import print_banner, print_menu_divider
+from utils.banner import print_banner, print_menu_divider, VERSION
 from utils.clipboard import copy_to_clipboard, schedule_clear_clipboard_detached, _find_clipboard_tool
 from core.qrcode_gen import generate_qr_ascii, generate_qr_code_png
 from utils.file_handler import save_passwords
@@ -326,32 +326,44 @@ def interactive_mode(config, plain: bool = False):
 
     while True:
         mode_label = "plain" if display_plain else "rich"
-        mask_label = "reveal" if reveal_passwords else "masked"
+        mask_label = "revealed" if reveal_passwords else "masked"
+        no_color_label = "on" if (console.no_color) else "off"
         console.print(Panel.fit(
-            "[bold]PassShield Menu[/bold]\n"
-            "1) Generate password (custom)\n"
-            "2) Preset (api-key/wifi/grouped)\n"
-            "3) Passphrase (Diceware)\n"
-            "4) Decrypt file\n"
-            "5) View config\n"
-            "6) Toggle display mode (current: " + mode_label + ")\n"
-            "7) Toggle password visibility (current: " + mask_label + ")\n"
-            "8) Exit",
-            border_style="magenta"))
+            "[title]PassShield[/title] [muted]interactive menu[/muted]\n"
+            "[muted]Mode:[/muted] " + mode_label + "  [muted]|[/muted]  "
+            "[muted]Password:[/muted] " + mask_label + "  [muted]|[/muted]  "
+            "[muted]No-color:[/muted] " + no_color_label + "\n\n"
+            "[primary]Generate[/primary]\n"
+            "  1) Custom password\n"
+            "  2) Preset (api-key / wifi / grouped)\n"
+            "  3) Passphrase (Diceware)\n\n"
+            "[primary]Tools[/primary]\n"
+            "  4) Decrypt file\n"
+            "  5) View config\n\n"
+            "[primary]Settings[/primary]\n"
+            "  6) Toggle display mode\n"
+            "  7) Toggle password visibility\n"
+            "  8) Exit",
+            border_style="cyan",
+            padding=(1, 2),
+        ))
         choice = Prompt.ask("[cyan]>[/cyan] Choose an option", default="1").strip().lower()
         if choice in {"8", "q", "exit"}:
             print_info("Goodbye!")
             return
         if choice in {"6"}:
             display_plain = not display_plain
+            print_info(f"Display mode: {'plain' if display_plain else 'rich'}")
             continue
         if choice in {"7"}:
             reveal_passwords = not reveal_passwords
+            print_info(f"Password visibility: {'revealed' if reveal_passwords else 'masked'}")
             continue
         if choice in {"5", "config"}:
-            view_config(config, plain=display_plain)
-            if not display_plain:
-                clear_screen(); print_banner("en")
+            view_config(config, plain=display_plain, clear_first=not display_plain, show_banner=False)
+            Prompt.ask("[muted]Press Enter to return to menu...[/muted]", default="")
+            clear_screen()
+            print_banner("en")
             continue
         if choice in {"4", "decrypt"}:
             file_path = ask_string("[cyan]>[/cyan] Encrypted file path (or 'c' to cancel)", default="")
@@ -370,7 +382,12 @@ def interactive_mode(config, plain: bool = False):
                 if display_plain:
                     print(plaintext)
                 else:
-                    console.print(Panel.fit(plaintext, title="[bold]Decrypted content[/bold]", border_style="green"))
+                    console.print(Panel.fit(
+                        f"[muted]File:[/muted] {file_path}\n[muted]Warning:[/muted] Sensitive content may remain in terminal scrollback.\n\n[secret]{plaintext}[/secret]",
+                        title="[title]Decrypted content[/title]",
+                        border_style="green",
+                        padding=(0, 2),
+                    ))
             except Exception as e:
                 print_error(str(e))
             Prompt.ask("[bold yellow]Press Enter to continue...[/bold yellow]", default="")
@@ -436,7 +453,14 @@ def interactive_mode(config, plain: bool = False):
         for i, pwd in enumerate(passwords, 1):
             shown = _mask_secret(pwd, reveal=reveal_passwords)
             qr_for_display = show_qr and reveal_passwords
-            display_password_rich(shown, i, show_strength=show_strength, show_qrcode=qr_for_display, check_pwned_flag=False, plain=display_plain)
+            display_password_rich(
+                shown, i,
+                show_strength=show_strength,
+                show_qrcode=qr_for_display,
+                check_pwned_flag=False,
+                plain=display_plain,
+                masked=not reveal_passwords,
+            )
             if show_qr and not reveal_passwords:
                 print_info("QR hidden while password is masked. Toggle reveal to display QR.")
             # check pwned on real password if requested (display already handled)
@@ -547,6 +571,7 @@ def display_password_rich(
     show_qrcode=False,
     check_pwned_flag=False,
     plain=False,
+    masked=False,
 ):
     """Display password with rich interface."""
     t = lambda key: get_text(key, "en")
@@ -557,19 +582,24 @@ def display_password_rich(
         print_info("Checking password against breach databases (k-Anonymity)...")
         pwned_result = check_pwned(password)
 
+    masked_note = " (masked)" if masked else ""
     if plain:
-        console.print(f"Password #{index}: {password}")
+        console.print(f"PASSWORD_{index}{masked_note}: {password}")
         if pwned_result and pwned_result.get("checked"):
             if pwned_result.get("found"):
-                console.print(f"Breach alert: seen {pwned_result.get('count', 0)} times in data breaches!")
+                console.print(f"SECURITY: BREACH_FOUND count={pwned_result.get('count', 0)}")
             else:
-                console.print("Breach check: not found in known data breaches")
+                console.print("SECURITY: BREACH_NOT_FOUND")
         if show_strength:
             result = check_strength(password)
-            console.print(f"Strength: {result['level']} ({result['score']}/{result['max_score']})")
-            console.print(f"Entropy: {result.get('entropy_bits', 0):.1f} bits")
+            console.print(f"STRENGTH: {result['level']} ({result['score']}/{result['max_score']})")
+            console.print(f"ENTROPY: {result.get('entropy_bits', 0):.1f} bits")
             if result.get("crack_time"):
-                console.print(f"Crack time: {result['crack_time']}")
+                console.print(f"CRACK_TIME: {result['crack_time']}")
+            feedback = result.get("feedback") or []
+            if feedback:
+                for item in feedback[:4]:
+                    console.print(f"NOTE: - {item}")
         if show_qrcode:
             console.print("QR:")
             console.print(generate_qr_ascii(password))
@@ -577,48 +607,53 @@ def display_password_rich(
         return
 
     # Password panel
-    panel_content = f"[password]{password}[/password]"
+    panel_content = f"[secret]{password}[/secret]"
+    if masked:
+        panel_content += "\n[muted]Status: masked (hidden for safer display)[/muted]"
     if pwned_result and pwned_result.get("checked"):
         if pwned_result.get("found"):
-            panel_content += f"\n[error]Breach alert: seen {pwned_result.get('count', 0)} times in data breaches![/error]"
+            panel_content += f"\n[error]Breach alert:[/error] seen {pwned_result.get('count', 0)} times in data breaches"
         else:
-            panel_content += "\n[success]Not found in known data breaches[/success]"
+            panel_content += "\n[success]Breach check:[/success] not found in known data breaches"
 
+    title = f"[title]{t('password_label')} #{index}[/title]"
+    if masked:
+        title += " [muted](masked)[/muted]"
     console.print(Panel.fit(
         panel_content,
-        title=f"[bold]{t('password_label')} #{index}[/bold]",
+        title=title,
         border_style="cyan",
+        padding=(0, 2),
     ))
 
     if show_strength:
         result = check_strength(password)
 
-        table = Table(title=f"[bold]{t('strength_label')}[/bold]", show_header=False)
-        table.add_column("Metric", style="cyan")
-        table.add_column("Value", style="magenta")
+        table = Table(title=f"[bold]{t('strength_label')}[/bold]", show_header=False, box=None, pad_edge=False)
+        table.add_column("Metric", style="key", no_wrap=True)
+        table.add_column("Value", style="value")
 
-        level_color = result["color"]
+        level_color = result.get("color", "white")
         table.add_row("Level", f"[{level_color}]{result['level']}[/{level_color}]")
         table.add_row("Score", f"{result['score']}/{result['max_score']}")
         table.add_row("Entropy", f"{result.get('entropy_bits', 0):.1f} bits")
         if result.get("crack_time"):
             table.add_row("Crack Time", result["crack_time"])
 
-        console.print(table)
+        console.print(Panel.fit(table, title="[title]Analysis[/title]", border_style="bright_cyan", padding=(0, 1)))
 
-        if result["feedback"]:
-            console.print(f"[bold]{t('feedback_label')}:[/bold]")
-            console.print(format_feedback(result["feedback"]))
+        feedback = result.get("feedback") or []
+        if feedback:
+            lines = "\n".join(f"[muted]-[/muted] {item}" for item in feedback[:5])
+            console.print(Panel.fit(lines, title="[title]Notes[/title]", border_style="yellow", padding=(0, 1)))
 
     if show_qrcode:
         qr_art = generate_qr_ascii(password)
-        console.print(f"\n[bold]{t('qr_label')}:[/bold]")
-        console.print(qr_art)
-        console.print()
+        console.print(Panel.fit(qr_art, title=f"[title]{t('qr_label')}[/title]", border_style="cyan", padding=(0, 1)))
 
     console.print()
 
-def view_config(config, plain: bool = False):
+def view_config(config, plain: bool = False, *, clear_first: bool = False, show_banner: bool = False, pause: bool = False):
     """Display current configuration."""
     t = lambda key: get_text(key, "en")
 
@@ -645,29 +680,37 @@ def view_config(config, plain: bool = False):
         print(f"Example config: {CONFIG_EXAMPLE_PATH}")
         return
 
-    clear_screen()
-    print_banner("en")
+    if clear_first:
+        clear_screen()
+    if show_banner:
+        print_banner("en")
 
-    table = Table(title=f"[bold header]{t('config_title')}[/bold header]")
-    table.add_column("Setting", style="cyan")
-    table.add_column("Value", style="magenta")
+    table = Table(title="[title]Configuration[/title]", show_header=True, header_style="bold cyan", box=None, pad_edge=False)
+    table.add_column("Setting", style="key")
+    table.add_column("Value", style="value")
     for k, v in rows:
         table.add_row(k, str(v))
 
-    console.print(table)
-    console.print()
-    print_info(f"User config: {USER_CONFIG_PATH}")
-    print_info(f"Example config: {CONFIG_EXAMPLE_PATH}")
-    console.print()
-    Prompt.ask(f"[bold yellow]{t('press_enter_back')}[/bold yellow]", default="")
+    console.print(Panel.fit(table, border_style="cyan", padding=(0, 1)))
+    console.print(f"[muted]User config:[/muted] {USER_CONFIG_PATH}")
+    console.print(f"[muted]Example config:[/muted] {CONFIG_EXAMPLE_PATH}")
+    if pause:
+        console.print()
+        Prompt.ask(f"[bold yellow]{t('press_enter_back')}[/bold yellow]", default="")
 
 
 # ---------------------------------------------------------------------------
 # Click CLI group
 # ---------------------------------------------------------------------------
-@click.group(epilog="Examples:\n  passshield generate -l 20 -c 3\n  passshield generate --preset wifi --raw\n  passshield generate --passphrase --words 6\n  passshield generate --plain --no-color -l 16")
+@click.group(epilog="""Examples:
+  passshield generate -l 20 -c 3
+  passshield generate --preset wifi --raw
+  passshield generate --passphrase --words 6 --separator -
+  passshield generate --mask --plain --no-color -l 16
+  passshield config show --plain
+  passshield decrypt passwords.txt.enc --plain""")
 def cli():
-    """PassShield - Generate secure passwords."""
+    """PassShield - Secure password generator & strength analyzer."""
     pass
 
 
@@ -830,6 +873,7 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
             show_qrcode=qr_show,
             check_pwned_flag=check_pwned,
             plain=plain,
+            masked=bool(mask),
         )
         if mask and (qr or config.get("show_qrcode", False)):
             print_info("QR hidden while --mask is enabled.")
@@ -980,8 +1024,9 @@ def config_reset():
 def version(no_color):
     """Show version information."""
     configure_console(no_color=no_color)
-    console.print("[bold]PassShield v2.1.0[/bold]")
-    console.print("Built with rich, zxcvbn, click, cryptography, keyring, qrcode")
+    console.print(f"[title]PassShield[/title] [muted]v{VERSION}[/muted]")
+    console.print("[muted]Secure Password Generator & Strength Analyzer[/muted]")
+    console.print("[muted]Built with:[/muted] rich, zxcvbn, click, cryptography, keyring, qrcode")
 
 
 @cli.command()
@@ -1010,7 +1055,12 @@ def decrypt(file, no_color, plain):
     if plain:
         print(plaintext)
     else:
-        console.print(Panel.fit(plaintext, title="[bold]Decrypted content[/bold]", border_style="green"))
+        console.print(Panel.fit(
+            f"[muted]File:[/muted] {file}\n[muted]Warning:[/muted] Sensitive content may remain in terminal scrollback.\n\n[secret]{plaintext}[/secret]",
+            title="[title]Decrypted content[/title]",
+            border_style="green",
+            padding=(0, 2),
+        ))
 
 
 @cli.command(name="update")

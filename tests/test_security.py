@@ -480,9 +480,9 @@ class TestUIUXImprovements(unittest.TestCase):
     def test_plain_no_color_output(self):
         result = self.runner.invoke(cli, ["generate", "--plain", "--no-color", "-l", "16"])
         self.assertEqual(result.exit_code, 0)
-        self.assertIn("Password #1:", result.output)
-        self.assertIn("Strength:", result.output)
-        self.assertIn("Entropy:", result.output)
+        self.assertIn("PASSWORD_1", result.output)
+        self.assertIn("STRENGTH:", result.output)
+        self.assertIn("ENTROPY:", result.output)
 
     def test_copy_multiple_rejected_early(self):
         result = self.runner.invoke(cli, ["generate", "-l", "16", "-c", "2", "--copy"])
@@ -521,7 +521,7 @@ class TestUIUXImprovements(unittest.TestCase):
     def test_generate_mask(self):
         result = self.runner.invoke(cli, ["generate", "--plain", "--no-color", "--mask", "-l", "16"])
         self.assertEqual(result.exit_code, 0)
-        self.assertIn("Password #1:", result.output)
+        self.assertIn("PASSWORD_1", result.output)
         self.assertIn("*", result.output)
 
     def test_decrypt_plain(self):

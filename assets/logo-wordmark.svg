@@ -1,0 +1,31 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="PassShield logo">
+  <defs>
+    <style>
+      .bg { fill: #0B1220; }
+      .primary { fill: #22D3EE; }
+      .primary2 { fill: #06B6D4; }
+      .accent { fill: #34D399; }
+      .muted { fill: #CBD5E1; font: 28px 'DejaVu Sans', 'Segoe UI', Arial, sans-serif; letter-spacing: 2px; }
+      .word { fill: #E6F9FF; font: 700 112px 'DejaVu Sans', 'Segoe UI', Arial, sans-serif; letter-spacing: 4px; }
+      .sub { fill: #67E8F9; font: 700 112px 'DejaVu Sans', 'Segoe UI', Arial, sans-serif; letter-spacing: 4px; }
+    </style>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1200" height="320" rx="24"/>
+
+  <!-- Shield + keyhole icon -->
+  <g transform="translate(90,58)">
+    <path d="M90 0 L170 28 V92 C170 145 132 186 90 204 C48 186 10 145 10 92 V28 Z" fill="none" stroke="#22D3EE" stroke-width="8"/>
+    <path d="M90 18 L152 40 V92 C152 134 122 167 90 182 C58 167 28 134 28 92 V40 Z" fill="#0F2433" stroke="#06B6D4" stroke-width="3"/>
+    <circle cx="90" cy="88" r="18" fill="none" stroke="#34D399" stroke-width="7"/>
+    <path d="M90 100 L90 136" stroke="#34D399" stroke-width="8" stroke-linecap="round"/>
+    <path d="M78 136 L102 136 L96 156 L84 156 Z" fill="#34D399"/>
+  </g>
+
+  <!-- Wordmark -->
+  <text class="word" x="300" y="150">PASS</text>
+  <text class="sub" x="610" y="150">HIELD</text>
+  <rect x="300" y="176" width="640" height="4" rx="2" fill="#123B4A"/>
+  <rect x="300" y="176" width="220" height="4" rx="2" fill="#22D3EE"/>
+  <rect x="525" y="176" width="120" height="4" rx="2" fill="#34D399"/>
+  <text class="muted" x="300" y="230">SECURE PASSWORD GENERATOR &amp; STRENGTH ANALYZER</text>
+</svg>
