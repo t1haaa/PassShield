@@ -1,11 +1,11 @@
-﻿# ðŸ” PassShield v2.1.0
+# PassShield v2.1.0
 
 > Strong Password Generator for Kali Linux and modern Linux distributions.
 > Generate cryptographically secure passwords, passphrases, API keys, and more from the terminal.
 
 ---
 
-## ðŸ“¸ Features at a Glance
+## Features at a Glance
 
 | Feature | Description |
 |---------|-------------|
@@ -17,13 +17,13 @@
 | **Terminal QR Codes** | `--qr` renders QR in terminal (zero disk footprint) |
 | **Entropy Metrics** | Mathematical bits of entropy alongside zxcvbn score |
 | **Breach Check** | `--check-pwned` via k-Anonymity (HaveIBeenPwned) |
-| **File Encryption** | AES-256 (Fernet) with per-file random salt + PBKDF2 |
+| **File Encryption** | Fernet (AES-128-CBC + HMAC-SHA256) with per-file random salt + PBKDF2 |
 | **Zero Network by Default** | No network calls unless `--check-pwned` or `--update` is used |
 | **Strict Permissions** | All saved files use `0o600` (owner read/write only) |
 
 ---
 
-## ðŸš€ Installation
+## Installation
 
 ### Option 1: pipx (Recommended â€” isolated, no PEP 668 conflicts)
 
@@ -63,7 +63,7 @@ chmod +x install.sh run.sh
 
 ---
 
-## ðŸ“– Usage Examples
+## Usage Examples
 
 ### Basic Password Generation
 
@@ -95,7 +95,7 @@ passshield generate -q -l 16
 
 # Use in a Bash script
 PASS=$(passshield generate --raw --length 32)
-echo "Generated: $PASS"
+echo -Generated: $PASS-
 ```
 
 ### CLI Presets (fast single-flag generation)
@@ -121,7 +121,7 @@ passshield generate --preset grouped --length 32 --raw
 passshield generate --passphrase --raw
 
 # Custom word count and separator
-passshield generate --passphrase --words 6 --separator " " --raw
+passshield generate --passphrase --words 6 --separator - - --raw
 
 # Capitalize each word and append a random digit
 passshield generate --passphrase --capitalize --include-number --raw
@@ -192,7 +192,7 @@ passshield config
 
 ---
 
-## ðŸ”’ Security Model
+## Security Model
 
 ### Cryptographic Randomness
 
@@ -228,7 +228,7 @@ When `--check-pwned` is used:
 
 ---
 
-## ðŸ“¦ Mathematical Entropy
+## Mathematical Entropy
 
 Each password includes an entropy measurement in bits:
 
@@ -238,7 +238,13 @@ Each password includes an entropy measurement in bits:
 | Diceware passphrase | `E = W Ã— log2(D)` where W=word count, D=wordlist size |
 
 Example output:
-```
+`
+STRENGTH
+- Level:      Very Strong
+- Score:      4/4
+- Entropy:    104.8 bits
+- Crack Time: centuries
+``
 STRENGTH
 â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
 â”‚ Level      â”‚ Very Strong â”‚
@@ -250,13 +256,13 @@ STRENGTH
 
 ---
 
-## ðŸ§ª Development & Testing
+## Development & Testing
 
 ### Run Tests
 
 ```bash
 # Install dev dependencies
-pip install -e ".[dev]"
+pip install -e -.[dev]-
 
 # Run all tests
 python -m pytest tests/ -v
@@ -281,7 +287,7 @@ GitHub Actions workflow (`.github/workflows/ci.yml`) runs on every push and PR:
 
 ---
 
-## ðŸ“„ Release Checksums
+## Release Checksums
 
 For each tagged release (`v*.*.*`), SHA256 checksums are generated:
 
@@ -292,7 +298,7 @@ sha256sum -c SHA256SUMS
 
 ---
 
-## ðŸ“„ License
+## License
 
 MIT License. See `LICENSE` file for details.
 

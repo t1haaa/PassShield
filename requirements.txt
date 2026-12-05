@@ -1,4 +1,4 @@
-# Strong Password Generator - Dependencies
+﻿# Strong Password Generator - Dependencies
 # Core
 rich>=13.0.0
 zxcvbn>=2.0.0
@@ -13,7 +13,7 @@ qrcode[pil]>=7.4.0
 
 # Configuration
 pyyaml>=6.0.1
-python-dotenv>=1.0.0
 
 # Testing
 pytest>=7.0.0
+

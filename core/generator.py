@@ -247,6 +247,10 @@ def generate_grouped_password(
     """
     if not separator:
         raise ValueError("Separator must not be empty")
+    if not isinstance(chunk_size, int) or chunk_size < 1:
+        raise ValueError("chunk_size must be a positive integer")
+    if chunk_size > length:
+        raise ValueError("chunk_size must not be greater than password length")
     pwd = generate_password(
         length=length,
         use_upper=True,
@@ -283,8 +287,10 @@ def generate_passphrase(
     Raises:
         ValueError: If word_count < 1 or wordlist cannot be loaded.
     """
-    if not isinstance(word_count, int) or word_count < 1:
-        raise ValueError("word_count must be a positive integer")
+    if not isinstance(word_count, int) or word_count < 1 or word_count > 20:
+        raise ValueError("word_count must be an integer between 1 and 20")
+    if separator is None:
+        separator = ""
 
     words = _load_wordlist()
     if not words:

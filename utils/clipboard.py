@@ -10,6 +10,7 @@ Provides secure copy with optional auto-clear timer that only clears
 if the clipboard still contains the copied password.
 """
 
+import json
 import os
 import shutil
 import subprocess
@@ -192,6 +193,9 @@ def schedule_clear_clipboard_detached(
 
     Use this when the main process may exit immediately (e.g. --raw mode).
 
+    The password is passed via stdin (not argv) to avoid exposing it in
+    process listings.
+
     Args:
         password: The password that was copied.
         delay_seconds: Seconds to wait before clearing (0 to disable).
@@ -209,8 +213,9 @@ def schedule_clear_clipboard_detached(
         return False
 
     code = r"""
-import subprocess, sys, time
-password, delay, tool = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+import json, subprocess, sys, time
+data = json.load(sys.stdin)
+password, delay, tool = data['password'], int(data['delay']), data['tool']
 time.sleep(delay)
 try:
     if tool == 'wl-copy':
@@ -229,20 +234,24 @@ except Exception:
     pass
 """
     try:
+        payload = json.dumps({"password": password, "delay": delay_seconds, "tool": tool})
         kwargs = {
             "stdout": subprocess.DEVNULL,
             "stderr": subprocess.DEVNULL,
-            "stdin": subprocess.DEVNULL,
+            "stdin": subprocess.PIPE,
             "close_fds": True,
         }
         if os.name == "nt":
             kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
         else:
             kwargs["start_new_session"] = True
-        subprocess.Popen(
-            [sys.executable, "-c", code, password, str(delay_seconds), tool],
-            **kwargs,
-        )
+        proc = subprocess.Popen([sys.executable, "-c", code], **kwargs)
+        try:
+            if proc.stdin:
+                proc.stdin.write(payload.encode("utf-8"))
+                proc.stdin.close()
+        except Exception:
+            pass
         return True
     except Exception:
         return False

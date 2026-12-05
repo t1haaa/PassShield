@@ -507,6 +507,10 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
     if not raw:
         print_banner("en")
 
+    if clear_after < 0:
+        print_error("--clear-after must be 0 or greater")
+        sys.exit(1)
+
     use_upper = not no_upper
     use_lower = not no_lower
     use_digits = not no_digits
@@ -560,11 +564,14 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
         for pwd in passwords:
             print(pwd)
         if copy:
-            tool = _find_clipboard_tool()
-            if tool:
-                copy_to_clipboard(passwords[0], tool)
-                if clear_after > 0:
-                    schedule_clear_clipboard_detached(passwords[0], clear_after, tool)
+            if len(passwords) == 1:
+                tool = _find_clipboard_tool()
+                if tool:
+                    copy_to_clipboard(passwords[0], tool)
+                    if clear_after > 0:
+                        schedule_clear_clipboard_detached(passwords[0], clear_after, tool)
+            else:
+                print("Warning: --copy ignored when generating multiple passwords. Use --count 1.", file=sys.stderr)
         sys.exit(0)
 
     # Normal mode: display each password
@@ -573,7 +580,7 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
             pwd, i,
             show_strength=not no_strength and config.get("show_strength", True),
             show_qrcode=qr or bool(qr_save) or config.get("show_qrcode", False),
-            copy_to_clip=copy,
+            copy_to_clip=False,
             clear_after=clear_after,
             check_pwned_flag=check_pwned,
         )
@@ -592,6 +599,26 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
                 print_success(f"QR code saved to: {msg} (permissions: 0o600)")
             else:
                 print_error(f"QR code generation failed: {msg}")
+
+    if copy:
+        if len(passwords) == 1:
+            tool = _find_clipboard_tool()
+            if tool:
+                success, msg = copy_to_clipboard(passwords[0], tool)
+                if success:
+                    print_success(f"Copied to clipboard ({tool})")
+                    if clear_after > 0:
+                        scheduled = schedule_clear_clipboard_detached(passwords[0], clear_after, tool)
+                        if scheduled:
+                            print_info(f"Clipboard will auto-clear in {clear_after}s if unchanged")
+                        else:
+                            print_warning("Could not schedule clipboard auto-clear")
+                else:
+                    print_error(f"Clipboard copy failed: {msg}")
+            else:
+                print_error("No clipboard utility found (wl-copy, xclip, or xsel)")
+        else:
+            print_warning("--copy ignored when generating multiple passwords. Use --count 1.")
 
     if output:
         master_password = None

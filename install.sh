@@ -1,4 +1,4 @@
-#!/bin/bash
+﻿#!/bin/bash
 # ==============================================================================
 # PassShield - Installer for Kali Linux
 # Installs PassShield into XDG-compliant directories.
@@ -18,8 +18,8 @@ echo "============================================================"
 echo ""
 
 print_info()  { echo -e "\033[1;36m[INFO]\033[0m $1"; }
-print_success() { echo -e "\033[1;32m[✓]\033[0m $1"; }
-print_error()   { echo -e "\033[1;31m[✗]\033[0m $1"; }
+print_success() { echo -e "\033[1;32m[âœ“]\033[0m $1"; }
+print_error()   { echo -e "\033[1;31m[âœ—]\033[0m $1"; }
 print_warning() { echo -e "\033[1;33m[!]\033[0m $1"; }
 
 # ------------------------------------------------------------------
@@ -99,7 +99,7 @@ create_desktop_entry() {
 [Desktop Entry]
 Name=PassShield
 GenericName=Password Generator
-Comment=Create secure, unbreakable passwords for Kali Linux
+Comment=Create secure passwords for Kali Linux
 Exec=$BIN_LINK
 Icon=utilities-terminal
 Terminal=true
@@ -129,7 +129,7 @@ main() {
     create_desktop_entry
     echo ""
     echo "============================================================"
-    print_success "Installation complete! 🎉"
+    print_success "Installation complete! ðŸŽ‰"
     echo "============================================================"
     echo ""
     print_info "Usage:"
