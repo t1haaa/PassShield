@@ -320,18 +320,17 @@ def interactive_mode(config, plain: bool = False):
     """Interactive menu mode with rich interface."""
     t = lambda key: get_text(key, "en")
     display_plain = plain
-    reveal_passwords = False
+    reveal_passwords = True
     clear_screen()
     print_banner("en")
 
     while True:
         mode_label = "plain" if display_plain else "rich"
-        mask_label = "revealed" if reveal_passwords else "masked"
         no_color_label = "on" if (console.no_color) else "off"
         console.print(Panel.fit(
             "[title]PassShield[/title] [muted]interactive menu[/muted]\n"
             "[muted]Mode:[/muted] " + mode_label + "  [muted]|[/muted]  "
-            "[muted]Password:[/muted] " + mask_label + "  [muted]|[/muted]  "
+            "[muted]Passwords:[/muted] visible  [muted]|[/muted]  "
             "[muted]No-color:[/muted] " + no_color_label + "\n\n"
             "[primary]Generate[/primary]\n"
             "  1) Custom password\n"
@@ -341,23 +340,18 @@ def interactive_mode(config, plain: bool = False):
             "  4) Decrypt file\n"
             "  5) View config\n\n"
             "[primary]Settings[/primary]\n"
-            "  6) Toggle display mode\n"
-            "  7) Toggle password visibility\n"
-            "  8) Exit",
+            "  6) Toggle display mode (rich/plain)\n"
+            "  7) Exit",
             border_style="cyan",
             padding=(1, 2),
         ))
         choice = Prompt.ask("[cyan]>[/cyan] Choose an option", default="1").strip().lower()
-        if choice in {"8", "q", "exit"}:
+        if choice in {"7", "8", "q", "exit"}:
             print_info("Goodbye!")
             return
         if choice in {"6"}:
             display_plain = not display_plain
             print_info(f"Display mode: {'plain' if display_plain else 'rich'}")
-            continue
-        if choice in {"7"}:
-            reveal_passwords = not reveal_passwords
-            print_info(f"Password visibility: {'revealed' if reveal_passwords else 'masked'}")
             continue
         if choice in {"5", "config"}:
             view_config(config, plain=display_plain, clear_first=not display_plain, show_banner=False)
@@ -451,18 +445,14 @@ def interactive_mode(config, plain: bool = False):
 
         print_menu_divider()
         for i, pwd in enumerate(passwords, 1):
-            shown = _mask_secret(pwd, reveal=reveal_passwords)
-            qr_for_display = show_qr and reveal_passwords
             display_password_rich(
-                shown, i,
+                pwd, i,
                 show_strength=show_strength,
-                show_qrcode=qr_for_display,
+                show_qrcode=show_qr,
                 check_pwned_flag=False,
                 plain=display_plain,
-                masked=not reveal_passwords,
+                masked=False,
             )
-            if show_qr and not reveal_passwords:
-                print_info("QR hidden while password is masked. Toggle reveal to display QR.")
             # check pwned on real password if requested (display already handled)
             if check_pwned_flag:
                 from core.storage import check_pwned as _check_pwned
