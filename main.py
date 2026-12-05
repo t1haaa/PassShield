@@ -292,26 +292,70 @@ def _prompt_sensitive_confirm(action: str) -> bool:
     return ask_yes_no("Proceed?", default=False)
 
 
-def interactive_mode(config):
+def _mask_secret(value: str, reveal: bool = False) -> str:
+    if reveal:
+        return value
+    if len(value) <= 8:
+        return "*" * len(value)
+    return value[:2] + "*" * (len(value) - 6) + value[-4:]
+
+
+def _ask_optional_int(prompt, default, min_val, max_val):
+    """Ask for int; blank means default. Returns None on cancel."""
+    raw = Prompt.ask(f"{prompt} (or 'c' to cancel)", default=str(default)).strip()
+    if raw.lower() in {"c", "cancel", "back"}:
+        return None
+    try:
+        val = int(raw)
+    except ValueError:
+        print_warning("Invalid number.")
+        return _ask_optional_int(prompt, default, min_val, max_val)
+    if val < min_val or val > max_val:
+        print_warning(f"Please enter a value between {min_val} and {max_val}.")
+        return _ask_optional_int(prompt, default, min_val, max_val)
+    return val
+
+
+def interactive_mode(config, plain: bool = False):
     """Interactive menu mode with rich interface."""
     t = lambda key: get_text(key, "en")
+    display_plain = plain
+    reveal_passwords = False
     clear_screen()
     print_banner("en")
 
     while True:
-        console.print(Panel.fit("[bold]PassShield Menu[/bold]\n1) Generate password (custom)\n2) Preset (api-key/wifi/grouped)\n3) Passphrase (Diceware)\n4) Decrypt file\n5) View config\n6) Exit", border_style="magenta"))
+        mode_label = "plain" if display_plain else "rich"
+        mask_label = "reveal" if reveal_passwords else "masked"
+        console.print(Panel.fit(
+            "[bold]PassShield Menu[/bold]\n"
+            "1) Generate password (custom)\n"
+            "2) Preset (api-key/wifi/grouped)\n"
+            "3) Passphrase (Diceware)\n"
+            "4) Decrypt file\n"
+            "5) View config\n"
+            "6) Toggle display mode (current: " + mode_label + ")\n"
+            "7) Toggle password visibility (current: " + mask_label + ")\n"
+            "8) Exit",
+            border_style="magenta"))
         choice = Prompt.ask("[cyan]>[/cyan] Choose an option", default="1").strip().lower()
-        if choice in {"6", "q", "exit"}:
+        if choice in {"8", "q", "exit"}:
             print_info("Goodbye!")
             return
+        if choice in {"6"}:
+            display_plain = not display_plain
+            continue
+        if choice in {"7"}:
+            reveal_passwords = not reveal_passwords
+            continue
         if choice in {"5", "config"}:
-            view_config(config)
-            clear_screen()
-            print_banner("en")
+            view_config(config, plain=display_plain)
+            if not display_plain:
+                clear_screen(); print_banner("en")
             continue
         if choice in {"4", "decrypt"}:
-            file_path = ask_string("[cyan]>[/cyan] Encrypted file path")
-            if not file_path:
+            file_path = ask_string("[cyan]>[/cyan] Encrypted file path (or 'c' to cancel)", default="")
+            if not file_path or file_path.lower() in {"c", "cancel", "back"}:
                 print_warning("Cancelled.")
                 continue
             if not os.path.exists(file_path):
@@ -323,7 +367,10 @@ def interactive_mode(config):
                 with open(file_path, "rb") as f:
                     data = f.read()
                 plaintext = decrypt_data(data, master_password)
-                console.print(Panel.fit(plaintext, title="[bold]Decrypted content[/bold]", border_style="green"))
+                if display_plain:
+                    print(plaintext)
+                else:
+                    console.print(Panel.fit(plaintext, title="[bold]Decrypted content[/bold]", border_style="green"))
             except Exception as e:
                 print_error(str(e))
             Prompt.ask("[bold yellow]Press Enter to continue...[/bold yellow]", default="")
@@ -331,34 +378,47 @@ def interactive_mode(config):
 
         passwords = []
         if choice in {"2", "preset"}:
-            preset = Prompt.ask("[cyan]>[/cyan] Preset (api-key/wifi/grouped)", default="wifi").strip().lower()
+            preset = Prompt.ask("[cyan]>[/cyan] Preset (api-key/wifi/grouped, or 'c' to cancel)", default="wifi").strip().lower()
+            if preset in {"c", "cancel", "back"}:
+                continue
             if preset not in {"api-key", "wifi", "grouped"}:
                 print_error("Unknown preset.")
                 continue
-            count = ask_int("[cyan]>[/cyan] How many passwords? (default 1)", default=1, min_val=1, max_val=1000)
+            length_default = 64 if preset == "api-key" else 24
+            length = _ask_optional_int("[cyan]>[/cyan] Length", default=length_default, min_val=MIN_LENGTH, max_val=MAX_LENGTH)
+            if length is None:
+                continue
+            count = _ask_optional_int("[cyan]>[/cyan] How many passwords? (default 1)", default=1, min_val=1, max_val=1000)
+            if count is None:
+                continue
             try:
-                passwords = [_generate_with_preset(preset, length=None) for _ in range(count)]
+                passwords = [_generate_with_preset(preset, length=length) for _ in range(count)]
             except ValueError as e:
                 print_error(str(e)); continue
         elif choice in {"3", "passphrase"}:
-            words = ask_int("[cyan]>[/cyan] Word count (4-20)", default=5, min_val=4, max_val=20)
-            separator = ask_string("[cyan]>[/cyan] Separator (default '-')", default="-") or "-"
+            words = _ask_optional_int("[cyan]>[/cyan] Word count (4-20)", default=5, min_val=4, max_val=20)
+            if words is None: continue
+            separator = ask_string("[cyan]>[/cyan] Separator (default '-', or 'c' to cancel)", default="-")
+            if separator.lower() in {"c", "cancel", "back"}: continue
+            separator = separator or "-"
             capitalize = ask_yes_no("[cyan]>[/cyan] Capitalize words?", default=False)
             include_number = ask_yes_no("[cyan]>[/cyan] Include number?", default=False)
-            count = ask_int("[cyan]>[/cyan] How many passphrases? (default 1)", default=1, min_val=1, max_val=1000)
+            count = _ask_optional_int("[cyan]>[/cyan] How many passphrases? (default 1)", default=1, min_val=1, max_val=1000)
+            if count is None: continue
             try:
                 passwords = [generate_passphrase(word_count=words, separator=separator, capitalize=capitalize, include_number=include_number) for _ in range(count)]
             except ValueError as e:
                 print_error(str(e)); continue
         else:
-            # default/custom generate
-            length = ask_int(f"[cyan]>[/cyan] {t('enter_length')}", default=config.get("default_length", 16), min_val=config.get("min_length", MIN_LENGTH), max_val=config.get("max_length", MAX_LENGTH))
+            length = _ask_optional_int(f"[cyan]>[/cyan] {t('enter_length')}", default=config.get("default_length", 16), min_val=config.get("min_length", MIN_LENGTH), max_val=config.get("max_length", MAX_LENGTH))
+            if length is None: continue
             use_upper = ask_yes_no(f"[cyan]>[/cyan] {t('use_upper')}", default=config.get("use_uppercase", True))
             use_lower = ask_yes_no(f"[cyan]>[/cyan] {t('use_lower')}", default=config.get("use_lowercase", True))
             use_digits = ask_yes_no(f"[cyan]>[/cyan] {t('use_digits')}", default=config.get("use_digits", True))
             use_symbols = ask_yes_no(f"[cyan]>[/cyan] {t('use_symbols')}", default=config.get("use_symbols", True))
             exclude_amb = ask_yes_no(f"[cyan]>[/cyan] {t('exclude_ambiguous')}", default=config.get("exclude_ambiguous", False))
-            count = ask_int(f"[cyan]>[/cyan] {t('how_many')}", default=config.get("default_count", 1), min_val=1, max_val=1000)
+            count = _ask_optional_int(f"[cyan]>[/cyan] {t('how_many')}", default=config.get("default_count", 1), min_val=1, max_val=1000)
+            if count is None: continue
             try:
                 passwords = generate_multiple(count=count, length=length, use_upper=use_upper, use_lower=use_lower, use_digits=use_digits, use_symbols=use_symbols, exclude_ambiguous=exclude_amb, ensure_all_types=True)
             except ValueError as e:
@@ -367,46 +427,74 @@ def interactive_mode(config):
         show_strength = ask_yes_no("[cyan]>[/cyan] Show strength/entropy details?", default=config.get("show_strength", True))
         show_qr = ask_yes_no("[cyan]>[/cyan] Show QR in terminal?", default=config.get("show_qrcode", False))
         check_pwned_flag = ask_yes_no("[cyan]>[/cyan] Check breach database (k-Anonymity, network request)?", default=False)
-        if check_pwned_flag and not _prompt_sensitive_confirm("This will send the first 5 chars of a SHA-1 hash to HaveIBeenPwned (k-anonymity)."):
-            check_pwned_flag = False
+
+        if check_pwned_flag:
+            if not _prompt_sensitive_confirm("Network check: sends only first 5 chars of SHA-1 hash to HaveIBeenPwned (k-anonymity)."):
+                check_pwned_flag = False
 
         print_menu_divider()
         for i, pwd in enumerate(passwords, 1):
-            display_password_rich(pwd, i, show_strength=show_strength, show_qrcode=show_qr, check_pwned_flag=check_pwned_flag, plain=False)
+            shown = _mask_secret(pwd, reveal=reveal_passwords)
+            qr_for_display = show_qr and reveal_passwords
+            display_password_rich(shown, i, show_strength=show_strength, show_qrcode=qr_for_display, check_pwned_flag=False, plain=display_plain)
+            if show_qr and not reveal_passwords:
+                print_info("QR hidden while password is masked. Toggle reveal to display QR.")
+            # check pwned on real password if requested (display already handled)
+            if check_pwned_flag:
+                from core.storage import check_pwned as _check_pwned
+                res = _check_pwned(pwd)
+                if res.get("checked"):
+                    if res.get("found"):
+                        print_warning(f"Password #{i}: found in breaches ({res.get('count', 0)} times)")
+                    else:
+                        print_success(f"Password #{i}: not found in known breaches")
+                elif res.get("error"):
+                    print_warning(f"Password #{i}: breach check failed ({res.get('error')})")
+        if not reveal_passwords:
+            print_info("Passwords are masked. Use menu option 7 to toggle reveal.")
         print_menu_divider()
 
         # Copy
         copy_it = ask_yes_no("[cyan]>[/cyan] Copy a password to clipboard?", default=False)
         if copy_it:
-            if not _prompt_sensitive_confirm("Copy password to system clipboard (other local apps may access clipboard)."):
+            if not _prompt_sensitive_confirm("Clipboard risk: other local apps may read clipboard contents."):
                 copy_it = False
             else:
                 idx = 1
                 if len(passwords) > 1:
-                    idx = ask_int("[cyan]>[/cyan] Which password number to copy?", default=1, min_val=1, max_val=len(passwords))
-                tool = _find_clipboard_tool()
-                if tool:
-                    selected = passwords[idx - 1]
-                    ok, msg = copy_to_clipboard(selected, tool)
-                    if ok:
-                        print_success(f"Copied password #{idx} to clipboard ({tool})")
-                        clear_after = ask_int("[cyan]>[/cyan] Auto-clear clipboard after seconds (0 to disable)", default=30, min_val=0, max_val=3600)
-                        if clear_after > 0:
-                            scheduled = schedule_clear_clipboard_detached(selected, clear_after, tool)
-                            if scheduled:
-                                print_info(f"Clipboard will auto-clear in {clear_after}s if unchanged")
-                            else:
-                                print_warning("Could not schedule clipboard auto-clear")
+                    picked = _ask_optional_int("[cyan]>[/cyan] Which password number to copy?", default=1, min_val=1, max_val=len(passwords))
+                    if picked is None:
+                        copy_it = False
                     else:
-                        print_error(f"Clipboard copy failed: {msg}")
-                else:
-                    print_error("No clipboard utility found (wl-copy/wl-paste, xclip, or xsel)")
+                        idx = picked
+                if copy_it:
+                    tool = _find_clipboard_tool()
+                    if tool:
+                        selected = passwords[idx - 1]
+                        ok, msg = copy_to_clipboard(selected, tool)
+                        if ok:
+                            print_success(f"Copied password #{idx} to clipboard ({tool})")
+                            clear_after = _ask_optional_int("[cyan]>[/cyan] Auto-clear clipboard after seconds (0 to disable)", default=30, min_val=0, max_val=3600)
+                            if clear_after is None:
+                                clear_after = 0
+                            if clear_after > 0:
+                                scheduled = schedule_clear_clipboard_detached(selected, clear_after, tool)
+                                if scheduled:
+                                    print_info(f"Clipboard will auto-clear in {clear_after}s if unchanged")
+                                else:
+                                    print_warning("Could not schedule clipboard auto-clear")
+                        else:
+                            print_error(f"Clipboard copy failed: {msg}")
+                    else:
+                        print_error("No clipboard utility found (wl-copy/wl-paste, xclip, or xsel)")
 
         # QR save
         qr_save = ask_yes_no("[cyan]>[/cyan] Save QR code as PNG file? (sensitive)", default=False)
         if qr_save:
-            qr_path = ask_string("[cyan]>[/cyan] QR PNG path", default="password_qr.png")
-            if not _prompt_sensitive_confirm(f"Save QR PNG to '{qr_path}' (unencrypted image of password)."):
+            qr_path = ask_string("[cyan]>[/cyan] QR PNG path (or 'c' to cancel)", default="password_qr.png")
+            if qr_path.lower() in {"c", "cancel", "back"}:
+                qr_save = False
+            elif not _prompt_sensitive_confirm(f"Save QR PNG to '{qr_path}' (unencrypted image of password)."):
                 qr_save = False
             else:
                 save_path = qr_path
@@ -428,10 +516,10 @@ def interactive_mode(config):
             filename = ask_string(f"[cyan]>[/cyan] {t('filename')}", default=config.get("default_filename", "passwords.txt"))
             encrypt = ask_yes_no(f"[cyan]>[/cyan] {t('encrypt_file')}", default=config.get("encrypt_saved_file", True))
             if encrypt:
-                master_password = ask_master_password()
-                if not _prompt_sensitive_confirm(f"Save encrypted file to '{filename}' (permissions 0o600)."):
+                if not _prompt_sensitive_confirm(f"Save encrypted file to '{filename}' (permissions 0o600). You will be asked for master password next."):
                     save = False
                 else:
+                    master_password = ask_master_password()
                     save_passwords(passwords, filename, encrypt=True, master_password=master_password)
             else:
                 print_warning("Plaintext save stores passwords unencrypted on disk.")
@@ -530,9 +618,32 @@ def display_password_rich(
 
     console.print()
 
-def view_config(config):
+def view_config(config, plain: bool = False):
     """Display current configuration."""
     t = lambda key: get_text(key, "en")
+
+    rows = [
+        ("Default length", config.get("default_length", 16)),
+        ("Default count", config.get("default_count", 1)),
+        ("Uppercase", config.get("use_uppercase", True)),
+        ("Lowercase", config.get("use_lowercase", True)),
+        ("Digits", config.get("use_digits", True)),
+        ("Symbols", config.get("use_symbols", True)),
+        ("Exclude ambiguous", config.get("exclude_ambiguous", False)),
+        ("Show strength", config.get("show_strength", True)),
+        ("Show QR", config.get("show_qrcode", False)),
+        ("Save to file", config.get("save_to_file", False)),
+        ("Encrypt saved file", config.get("encrypt_saved_file", True)),
+        ("Default filename", config.get("default_filename", "passwords.txt")),
+        ("Language", config.get("language", "en")),
+    ]
+
+    if plain:
+        for k, v in rows:
+            print(f"{k}: {v}")
+        print(f"User config: {USER_CONFIG_PATH}")
+        print(f"Example config: {CONFIG_EXAMPLE_PATH}")
+        return
 
     clear_screen()
     print_banner("en")
@@ -540,27 +651,15 @@ def view_config(config):
     table = Table(title=f"[bold header]{t('config_title')}[/bold header]")
     table.add_column("Setting", style="cyan")
     table.add_column("Value", style="magenta")
-
-    table.add_row("Default length", str(config.get("default_length", 16)))
-    table.add_row("Default count", str(config.get("default_count", 1)))
-    table.add_row("Uppercase", str(config.get("use_uppercase", True)))
-    table.add_row("Lowercase", str(config.get("use_lowercase", True)))
-    table.add_row("Digits", str(config.get("use_digits", True)))
-    table.add_row("Symbols", str(config.get("use_symbols", True)))
-    table.add_row("Exclude ambiguous", str(config.get("exclude_ambiguous", False)))
-    table.add_row("Show strength", str(config.get("show_strength", True)))
-    table.add_row("Show QR", str(config.get("show_qrcode", False)))
-    table.add_row("Save to file", str(config.get("save_to_file", False)))
-    table.add_row("Encrypt saved file", str(config.get("encrypt_saved_file", True)))
-    table.add_row("Default filename", str(config.get("default_filename", "passwords.txt")))
-    table.add_row("Language", str(config.get("language", "en")))
+    for k, v in rows:
+        table.add_row(k, str(v))
 
     console.print(table)
     console.print()
     print_info(f"User config: {USER_CONFIG_PATH}")
     print_info(f"Example config: {CONFIG_EXAMPLE_PATH}")
     console.print()
-    Prompt.ask(f"[bold yellow]{t('press_enter_back')}[/bold yellow]")
+    Prompt.ask(f"[bold yellow]{t('press_enter_back')}[/bold yellow]", default="")
 
 
 # ---------------------------------------------------------------------------
@@ -604,10 +703,11 @@ def cli():
 @click.option("--check-pwned", is_flag=True, help="Check password against breach databases (k-Anonymity)")
 @click.option("--plain", is_flag=True, help="Plain output (no panels/tables/colors)")
 @click.option("--no-color", is_flag=True, help="Disable colored output")
+@click.option("--mask", is_flag=True, help="Mask passwords in displayed output")
 def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
              ambiguous, output, encrypt, qr, qr_save, no_strength,
              raw, copy, clear_after, preset, passphrase, words, separator,
-             capitalize, include_number, check_pwned, plain, no_color):
+             capitalize, include_number, check_pwned, plain, no_color, mask):
     """Create secure passwords."""
     config = load_config()
     t = lambda key: get_text(key, "en")
@@ -650,7 +750,7 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
         if check_pwned:
             incompatible.append("--check-pwned")
         if incompatible:
-            print(f"Error: --raw cannot be combined with: {', '.join(incompatible)}", file=sys.stderr)
+            print_error(f"--raw cannot be combined with: {', '.join(incompatible)}")
             sys.exit(1)
 
     use_upper = not no_upper
@@ -706,33 +806,33 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
         for pwd in passwords:
             print(pwd)
         if copy:
-            if len(passwords) == 1:
-                tool = _find_clipboard_tool()
-                if not tool:
-                    print("Error: no clipboard utility found (wl-copy/wl-paste, xclip, or xsel).", file=sys.stderr)
-                    sys.exit(1)
-                ok, msg = copy_to_clipboard(passwords[0], tool)
-                if not ok:
-                    print(f"Error: {msg}", file=sys.stderr)
-                    sys.exit(1)
-                if clear_after > 0:
-                    scheduled = schedule_clear_clipboard_detached(passwords[0], clear_after, tool)
-                    if not scheduled:
-                        print("Warning: could not schedule clipboard auto-clear.", file=sys.stderr)
-            else:
-                print("Error: --copy requires --count 1.", file=sys.stderr)
+            tool = _find_clipboard_tool()
+            if not tool:
+                print_error("No clipboard utility found (wl-copy/wl-paste, xclip, or xsel).")
                 sys.exit(1)
+            ok, msg = copy_to_clipboard(passwords[0], tool)
+            if not ok:
+                print_error(msg)
+                sys.exit(1)
+            if clear_after > 0:
+                scheduled = schedule_clear_clipboard_detached(passwords[0], clear_after, tool)
+                if not scheduled:
+                    print_warning("Could not schedule clipboard auto-clear.")
         sys.exit(0)
 
     # Normal mode: display each password
     for i, pwd in enumerate(passwords, 1):
+        shown_pwd = _mask_secret(pwd, reveal=not mask)
+        qr_show = (qr or bool(qr_save) or config.get("show_qrcode", False)) and (not mask)
         display_password_rich(
-            pwd, i,
+            shown_pwd, i,
             show_strength=not no_strength and config.get("show_strength", True),
-            show_qrcode=qr or bool(qr_save) or config.get("show_qrcode", False),
+            show_qrcode=qr_show,
             check_pwned_flag=check_pwned,
             plain=plain,
         )
+        if mask and (qr or config.get("show_qrcode", False)):
+            print_info("QR hidden while --mask is enabled.")
         if qr_save:
             save_path = qr_save
             if len(passwords) > 1:
@@ -750,24 +850,22 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
                 print_error(f"QR code generation failed: {msg}")
 
     if copy:
-        if len(passwords) == 1:
-            tool = _find_clipboard_tool()
-            if tool:
-                success, msg = copy_to_clipboard(passwords[0], tool)
-                if success:
-                    print_success(f"Copied to clipboard ({tool})")
-                    if clear_after > 0:
-                        scheduled = schedule_clear_clipboard_detached(passwords[0], clear_after, tool)
-                        if scheduled:
-                            print_info(f"Clipboard will auto-clear in {clear_after}s if unchanged")
-                        else:
-                            print_warning("Could not schedule clipboard auto-clear")
-                else:
-                    print_error(f"Clipboard copy failed: {msg}")
+        # count==1 is enforced earlier
+        tool = _find_clipboard_tool()
+        if tool:
+            success, msg = copy_to_clipboard(passwords[0], tool)
+            if success:
+                print_success(f"Copied to clipboard ({tool})")
+                if clear_after > 0:
+                    scheduled = schedule_clear_clipboard_detached(passwords[0], clear_after, tool)
+                    if scheduled:
+                        print_info(f"Clipboard will auto-clear in {clear_after}s if unchanged")
+                    else:
+                        print_warning("Could not schedule clipboard auto-clear")
             else:
-                print_error("No clipboard utility found (wl-copy, xclip, or xsel)")
+                print_error(f"Clipboard copy failed: {msg}")
         else:
-            print_warning("--copy ignored when generating multiple passwords. Use --count 1.")
+            print_error("No clipboard utility found (wl-copy, xclip, or xsel)")
 
     if output:
         master_password = None
@@ -780,25 +878,108 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
 
 @cli.command()
 @click.option("--no-color", is_flag=True, help="Disable colored output")
-def interactive(no_color):
+@click.option("--plain", is_flag=True, help="Plain output (no panels/tables)")
+def interactive(no_color, plain):
     """Start interactive menu mode."""
     configure_console(no_color=no_color)
     config = load_config()
-    interactive_mode(config)
+    interactive_mode(config, plain=plain)
 
 
-@cli.command(name="config")
+@cli.group(name="config", invoke_without_command=True)
 @click.option("--no-color", is_flag=True, help="Disable colored output")
-def config_cmd(no_color):
-    """View current configuration."""
+@click.option("--plain", is_flag=True, help="Plain output (no panels/tables)")
+@click.pass_context
+def config_cmd(ctx, no_color, plain):
+    """View or manage user configuration."""
     configure_console(no_color=no_color)
+    ctx.ensure_object(dict)
+    ctx.obj["plain"] = plain
+    ctx.obj["no_color"] = no_color
+    if ctx.invoked_subcommand is None:
+        config = load_config()
+        view_config(config, plain=plain)
+
+
+@config_cmd.command(name="show")
+@click.pass_context
+def config_show(ctx):
+    """Show effective configuration."""
     config = load_config()
-    view_config(config)
+    view_config(config, plain=ctx.obj.get("plain", False))
+
+
+@config_cmd.command(name="set")
+@click.argument("key")
+@click.argument("value")
+@click.pass_context
+def config_set(ctx, key, value):
+    """Set a user config value (stored in ~/.config/passshield/config.yaml)."""
+    config = load_config()
+    allowed = {
+        "default_length": int,
+        "default_count": int,
+        "use_uppercase": bool,
+        "use_lowercase": bool,
+        "use_digits": bool,
+        "use_symbols": bool,
+        "exclude_ambiguous": bool,
+        "show_strength": bool,
+        "show_qrcode": bool,
+        "save_to_file": bool,
+        "encrypt_saved_file": bool,
+        "default_filename": str,
+        "language": str,
+    }
+    if key not in allowed:
+        print_error(f"Unknown config key: {key}")
+        print_info("Allowed keys: " + ", ".join(allowed.keys()))
+        sys.exit(1)
+
+    typ = allowed[key]
+    try:
+        if typ is bool:
+            v = value.strip().lower()
+            if v in {"1", "true", "yes", "y", "on"}:
+                parsed = True
+            elif v in {"0", "false", "no", "n", "off"}:
+                parsed = False
+            else:
+                raise ValueError("expected boolean (true/false)")
+        elif typ is int:
+            parsed = int(value)
+        else:
+            parsed = value
+    except ValueError as e:
+        print_error(f"Invalid value for {key}: {e}")
+        sys.exit(1)
+
+    config[key] = parsed
+    config = _validated_config(config)
+    to_save = {k: config[k] for k in allowed.keys()}
+    if save_user_config(to_save):
+        print_success(f"Set {key} = {config.get(key)}")
+
+
+@config_cmd.command(name="reset")
+def config_reset():
+    """Reset user config (deletes ~/.config/passshield/config.yaml)."""
+    try:
+        if os.path.exists(USER_CONFIG_PATH):
+            os.remove(USER_CONFIG_PATH)
+            print_success(f"Reset user config: {USER_CONFIG_PATH}")
+        else:
+            print_info("No user config file to reset.")
+    except OSError as e:
+        print_error(f"Could not reset config: {e}")
+        sys.exit(1)
 
 
 @cli.command()
-def version():
+@click.option("--no-color", is_flag=True, help="Disable colored output")
+def version(no_color):
     """Show version information."""
+    configure_console(no_color=no_color)
     console.print("[bold]PassShield v2.1.0[/bold]")
     console.print("Built with rich, zxcvbn, click, cryptography, keyring, qrcode")
 
@@ -806,7 +987,8 @@ def version():
 @cli.command()
 @click.argument("file", type=click.Path(exists=True))
 @click.option("--no-color", is_flag=True, help="Disable colored output")
-def decrypt(file, no_color):
+@click.option("--plain", is_flag=True, help="Plain output (no panels/colors)")
+def decrypt(file, no_color, plain):
     """Decrypt a PassShield-encrypted password file."""
     configure_console(no_color=no_color)
     from core.storage import decrypt_data
@@ -825,12 +1007,17 @@ def decrypt(file, no_color):
         print_error(str(e))
         sys.exit(1)
 
-    console.print(Panel.fit(plaintext, title="[bold]Decrypted content[/bold]", border_style="green"))
+    if plain:
+        print(plaintext)
+    else:
+        console.print(Panel.fit(plaintext, title="[bold]Decrypted content[/bold]", border_style="green"))
 
 
 @cli.command(name="update")
-def update_command():
+@click.option("--no-color", is_flag=True, help="Disable colored output")
+def update_command(no_color):
     """Check for and apply updates from GitHub."""
+    configure_console(no_color=no_color)
     import subprocess
 
     print_info("Checking for updates from GitHub...")

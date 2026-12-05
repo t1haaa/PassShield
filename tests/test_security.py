@@ -506,3 +506,53 @@ class TestUIUXImprovements(unittest.TestCase):
         result = self.runner.invoke(cli, ["config", "--no-color"], input="\n")
         self.assertEqual(result.exit_code, 0)
         self.assertIn("Default length", result.output)
+
+    def test_config_show_plain(self):
+        result = self.runner.invoke(cli, ["config", "--plain"])
+        self.assertEqual(result.exit_code, 0)
+        self.assertIn("Default length:", result.output)
+        self.assertIn("User config:", result.output)
+
+    def test_version_no_color(self):
+        result = self.runner.invoke(cli, ["version", "--no-color"])
+        self.assertEqual(result.exit_code, 0)
+        self.assertIn("PassShield", result.output)
+
+    def test_generate_mask(self):
+        result = self.runner.invoke(cli, ["generate", "--plain", "--no-color", "--mask", "-l", "16"])
+        self.assertEqual(result.exit_code, 0)
+        self.assertIn("Password #1:", result.output)
+        self.assertIn("*", result.output)
+
+    def test_decrypt_plain(self):
+        # create encrypted file then decrypt with --plain
+        from core.storage import save_passwords_secure
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "pw.txt.enc")
+            ok, _ = save_passwords_secure(["secret123"], path, encrypt=True, master_password="masterpass")
+            self.assertTrue(ok)
+            result = self.runner.invoke(cli, ["decrypt", path, "--plain"], input="masterpass\n")
+            self.assertEqual(result.exit_code, 0)
+            self.assertIn("secret123", result.output)
+
+    def test_config_set_reset(self):
+        import main as main_mod
+        with tempfile.TemporaryDirectory() as td:
+            orig_dir = main_mod.USER_CONFIG_DIR
+            orig_path = main_mod.USER_CONFIG_PATH
+            try:
+                main_mod.USER_CONFIG_DIR = td
+                main_mod.USER_CONFIG_PATH = os.path.join(td, "config.yaml")
+                r = self.runner.invoke(cli, ["config", "set", "default_length", "20"])
+                self.assertEqual(r.exit_code, 0)
+                self.assertIn("Set default_length = 20", r.output)
+                r2 = self.runner.invoke(cli, ["config", "--plain", "show"])
+                self.assertEqual(r2.exit_code, 0)
+                self.assertIn("Default length: 20", r2.output)
+                r3 = self.runner.invoke(cli, ["config", "reset"])
+                self.assertEqual(r3.exit_code, 0)
+                self.assertFalse(os.path.exists(main_mod.USER_CONFIG_PATH))
+            finally:
+                main_mod.USER_CONFIG_DIR = orig_dir
+                main_mod.USER_CONFIG_PATH = orig_path
+
