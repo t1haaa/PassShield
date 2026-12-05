@@ -470,3 +470,39 @@ class TestFilePermissions(unittest.TestCase):
 if __name__ == "__main__":
     import math
     unittest.main()
+
+class TestUIUXImprovements(unittest.TestCase):
+    """Tests for UI/UX improvements (plain/no-color, validation, commands)."""
+
+    def setUp(self):
+        self.runner = CliRunner()
+
+    def test_plain_no_color_output(self):
+        result = self.runner.invoke(cli, ["generate", "--plain", "--no-color", "-l", "16"])
+        self.assertEqual(result.exit_code, 0)
+        self.assertIn("Password #1:", result.output)
+        self.assertIn("Strength:", result.output)
+        self.assertIn("Entropy:", result.output)
+
+    def test_copy_multiple_rejected_early(self):
+        result = self.runner.invoke(cli, ["generate", "-l", "16", "-c", "2", "--copy"])
+        self.assertNotEqual(result.exit_code, 0)
+
+    def test_encrypt_without_output_rejected(self):
+        result = self.runner.invoke(cli, ["generate", "-l", "16", "--encrypt"])
+        self.assertNotEqual(result.exit_code, 0)
+
+    def test_decrypt_command_help(self):
+        result = self.runner.invoke(cli, ["decrypt", "--help"])
+        self.assertEqual(result.exit_code, 0)
+        self.assertIn("Decrypt", result.output)
+
+    def test_version_command(self):
+        result = self.runner.invoke(cli, ["version"])
+        self.assertEqual(result.exit_code, 0)
+        self.assertIn("PassShield", result.output)
+
+    def test_config_command_shows_settings(self):
+        result = self.runner.invoke(cli, ["config", "--no-color"], input="\n")
+        self.assertEqual(result.exit_code, 0)
+        self.assertIn("Default length", result.output)
