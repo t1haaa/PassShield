@@ -1,5 +1,5 @@
 """
-Tool texts in English only
+Tool texts in English only.
 """
 
 TRANSLATIONS = {
@@ -18,7 +18,7 @@ TRANSLATIONS = {
         "filename": "Enter filename (default: passwords.txt): ",
         "encrypt_file": "Encrypt the saved file with a master password? (y/n): ",
         "master_password": "Enter master password for encryption: ",
-        "generate_qr": "Generate QR code for password? (y/n): ",
+        "qr_label": "QR CODE (terminal display)",
         "generating": "Generating secure password(s)...",
         "password_label": "PASSWORD",
         "strength_label": "STRENGTH",
@@ -26,7 +26,6 @@ TRANSLATIONS = {
         "feedback_label": "Details",
         "saved_to": "Passwords saved to file:",
         "encrypted_saved": "File encrypted and saved successfully!",
-        "qr_generated": "QR code generated and saved as:",
         "tip": "Tip: Store passwords in a trusted password manager and never share them.",
         "exit": "Exiting... Goodbye!",
         "invalid_choice": "Invalid choice, please try again.",
@@ -43,16 +42,18 @@ TRANSLATIONS = {
         "config_language": "Language:",
         "config_save": "Save to file:",
         "config_encrypt": "Encrypt file:",
+        "config_qr": "Terminal QR codes:",
+        "config_stored_at": "User configuration stored at: {path}",
         "press_enter_back": "Press Enter to go back...",
     },
 }
 
 
 def get_text(key, language="en"):
-    """Return text by key and language"""
+    """Return text by key and language."""
     return TRANSLATIONS.get(language, TRANSLATIONS["en"]).get(key, key)
 
 
 def get_language_name(language="en"):
-    """Return language name"""
+    """Return language name."""
     return TRANSLATIONS.get(language, TRANSLATIONS["en"]).get("name", "English")

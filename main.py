@@ -12,6 +12,7 @@ Main entry point using libraries:
 - keyring: Secure system storage
 - qrcode: QR code generation
 - pyyaml: YAML configuration files
+- python-dotenv: Environment variables
 """
 
 import sys
@@ -33,61 +34,102 @@ from rich.align import Align
 
 from utils.colors import console, print_success, print_error, print_info, print_warning, print_password
 from utils.banner import print_banner, print_menu_divider
+from utils.clipboard import copy_to_clipboard, get_clipboard, schedule_clear_clipboard, _find_clipboard_tool
+from core.qrcode_gen import generate_qr_ascii, generate_qr_code_png
 from utils.file_handler import save_passwords
-from core.generator import generate_multiple
-from core.strength import check_strength, format_feedback
-from core.storage import save_to_keyring, get_from_keyring
-from core.qrcode_gen import generate_qr_code
+from core.generator import (
+    generate_multiple,
+    generate_password,
+    generate_api_key,
+    generate_wifi_password,
+    generate_grouped_password,
+    generate_passphrase,
+    MIN_LENGTH,
+    MAX_LENGTH,
+)
+from core.strength import check_strength, format_feedback, calculate_entropy
+from core.storage import save_to_keyring, get_from_keyring, check_pwned
 from core.translations import get_text, get_language_name, TRANSLATIONS
 
 
-# Load environment variables
-load_dotenv(os.path.join(os.path.dirname(__file__), ".env.example"))
+# ---------------------------------------------------------------------------
+# Configuration paths (tracked example vs. local user config)
+# ---------------------------------------------------------------------------
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+CONFIG_EXAMPLE_PATH = os.path.join(APP_DIR, "config", "config.example.yaml")
 
-# Load configuration from YAML
-CONFIG_PATH = os.path.join(os.path.dirname(__file__), "config", "config.yaml")
+# User-local config: XDG-compliant location to avoid merge conflicts on updates
+XDG_CONFIG_HOME = os.environ.get("XDG_CONFIG_HOME", os.path.join(os.path.expanduser("~"), ".config"))
+USER_CONFIG_DIR = os.path.join(XDG_CONFIG_HOME, "passshield")
+USER_CONFIG_PATH = os.path.join(USER_CONFIG_DIR, "config.yaml")
 
 
 def load_config():
-    """Load configuration from YAML file"""
+    """
+    Load configuration. User-local config overrides tracked example defaults.
+    If no user config exists, fall back to the tracked example.
+    """
+    config = {
+        "default_length": 16,
+        "min_length": MIN_LENGTH,
+        "max_length": MAX_LENGTH,
+        "default_count": 1,
+        "use_uppercase": True,
+        "use_lowercase": True,
+        "use_digits": True,
+        "use_symbols": True,
+        "exclude_ambiguous": False,
+        "language": "en",
+        "show_strength": True,
+        "show_qrcode": False,
+        "save_to_file": False,
+        "encrypt_saved_file": True,
+        "default_filename": "passwords.txt",
+    }
+
+    # Load tracked example defaults first
     try:
-        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-            return yaml.safe_load(f)
-    except Exception:
-        return {
-            "default_length": 16,
-            "min_length": 8,
-            "max_length": 128,
-            "default_count": 1,
-            "use_uppercase": True,
-            "use_lowercase": True,
-            "use_digits": True,
-            "use_symbols": True,
-            "exclude_ambiguous": False,
-            "language": "en",
-            "show_strength": True,
-            "show_qrcode": False,
-        }
+        with open(CONFIG_EXAMPLE_PATH, "r", encoding="utf-8") as f:
+            example = yaml.safe_load(f) or {}
+            config.update(example)
+    except FileNotFoundError:
+        pass
+
+    # Load user-local config (overrides example, never tracked in git)
+    try:
+        os.makedirs(USER_CONFIG_DIR, exist_ok=True)
+        with open(USER_CONFIG_PATH, "r", encoding="utf-8") as f:
+            user_cfg = yaml.safe_load(f) or {}
+            config.update(user_cfg)
+    except FileNotFoundError:
+        pass
+
+    return config
 
 
-def save_config(config):
-    """Save configuration to YAML file"""
+def save_user_config(config):
+    """Persist user-local configuration to XDG config directory."""
     try:
-        with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+        os.makedirs(USER_CONFIG_DIR, exist_ok=True)
+        with open(USER_CONFIG_PATH, "w", encoding="utf-8") as f:
             yaml.dump(config, f, default_flow_style=False, allow_unicode=True)
+        try:
+            os.chmod(USER_CONFIG_PATH, 0o600)
+        except OSError:
+            pass
         return True
     except Exception as e:
-        print_error(f"Failed to save config: {e}")
+        print_error(f"Failed to save user config: {e}")
         return False
 
 
 def clear_screen():
-    """Clear terminal screen"""
+    """Clear terminal screen."""
     os.system("cls" if os.name == "nt" else "clear")
 
 
 def ask_yes_no(prompt, default=True):
-    """Ask yes/no question using rich"""
+    """Ask a yes/no question using rich."""
     default_text = "Y/n" if default else "y/N"
     full_prompt = f"{prompt} [{default_text}] "
     choice = Prompt.ask(full_prompt, default="y" if default else "n").strip().lower()
@@ -100,8 +142,8 @@ def ask_yes_no(prompt, default=True):
     return default
 
 
-def ask_int(prompt, default=16, min_val=4, max_val=128):
-    """Ask for integer input"""
+def ask_int(prompt, default=16, min_val=MIN_LENGTH, max_val=MAX_LENGTH):
+    """Ask for integer input with range validation."""
     while True:
         try:
             choice = Prompt.ask(prompt, default=str(default)).strip()
@@ -118,34 +160,112 @@ def ask_int(prompt, default=16, min_val=4, max_val=128):
 
 
 def ask_string(prompt, default=""):
-    """Ask for string input"""
+    """Ask for string input."""
     return Prompt.ask(prompt, default=default).strip()
 
 
+def ask_master_password(prompt="Enter master password for encryption: ", confirm=True):
+    """
+    Prompt for a master password interactively with hidden input.
+    Never accepts it as a CLI argument to avoid shell history exposure.
+    """
+    password = Prompt.ask(prompt, default="", password=True)
+    if not password:
+        print_error("Master password cannot be empty.")
+        return ask_master_password(prompt, confirm)
+
+    if confirm:
+        confirmation = Prompt.ask("Confirm master password: ", default="", password=True)
+        if password != confirmation:
+            print_error("Passwords do not match. Please try again.")
+            return ask_master_password(prompt, confirm)
+
+    return password
+
+
+def _resolve_preset(preset_name: str) -> dict:
+    """Resolve a preset name to generation parameters.
+
+    Returns:
+        dict: Parameters for generate_password or generate_passphrase.
+    """
+    presets = {
+        "api-key": {
+            "type": "api_key",
+            "length": 64,
+        },
+        "wifi": {
+            "type": "wifi",
+            "length": 24,
+        },
+        "grouped": {
+            "type": "grouped",
+            "length": 24,
+            "chunk_size": 4,
+            "separator": "-",
+        },
+    }
+    if preset_name not in presets:
+        raise ValueError(f"Unknown preset '{preset_name}'. Available: {', '.join(presets)}")
+    return presets[preset_name]
+
+
+def _generate_with_preset(preset_name: str, **overrides) -> str:
+    """Generate a single password using a preset.
+
+    Args:
+        preset_name: Name of the preset.
+        overrides: Parameter overrides (length, etc.). None values are ignored
+                   so preset defaults are preserved.
+
+    Returns:
+        str: The generated password.
+    """
+    params = _resolve_preset(preset_name)
+    ptype = params.pop("type")
+    # Only override with non-None values so preset defaults are preserved
+    for k, v in overrides.items():
+        if v is not None:
+            params[k] = v
+
+    if ptype == "api_key":
+        return generate_api_key(length=params.get("length", 64))
+    elif ptype == "wifi":
+        return generate_wifi_password(length=params.get("length", 24))
+    elif ptype == "grouped":
+        return generate_grouped_password(
+            length=params.get("length", 24),
+            chunk_size=params.get("chunk_size", 4),
+            separator=params.get("separator", "-"),
+        )
+    else:
+        raise ValueError(f"Unknown preset type: {ptype}")
+
+
 def interactive_mode(config):
-    """Interactive mode with rich interface"""
+    """Interactive mode with rich interface."""
     t = lambda key: get_text(key, "en")
-    
+
     clear_screen()
     print_banner("en")
-    
+
     console.print(Panel(
         f"[bold header]{t('welcome')}[/bold header]",
         border_style="magenta",
     ))
     print_menu_divider()
     console.print()
-    
+
     console.print(f"[info]{t('generating')}[/info]\n")
-    
+
     length = ask_int(
         f"[cyan]»[/cyan] {t('enter_length')}",
         default=config.get("default_length", 16),
-        min_val=config.get("min_length", 8),
-        max_val=config.get("max_length", 128),
+        min_val=config.get("min_length", MIN_LENGTH),
+        max_val=config.get("max_length", MAX_LENGTH),
     )
     console.print()
-    
+
     use_upper = ask_yes_no(
         f"[cyan]»[/cyan] {t('use_upper')}",
         default=config.get("use_uppercase", True),
@@ -166,21 +286,21 @@ def interactive_mode(config):
         f"[cyan]»[/cyan] {t('exclude_ambiguous')}",
         default=config.get("exclude_ambiguous", False),
     )
-    
+
     if not (use_upper or use_lower or use_digits or use_symbols):
         print_error("At least one character type must be selected.")
         Prompt.ask(t("press_enter"))
         return
-    
+
     count = ask_int(
         f"[cyan]»[/cyan] {t('how_many')}",
         default=config.get("default_count", 1),
         min_val=1,
     )
     console.print()
-    
+
     console.print("[bold green]Generating...[/bold green]\n")
-    
+
     try:
         passwords = generate_multiple(
             count=count,
@@ -196,7 +316,7 @@ def interactive_mode(config):
         print_error(str(e))
         Prompt.ask(t("press_enter"))
         return
-    
+
     print_menu_divider()
     for i, pwd in enumerate(passwords, 1):
         display_password_rich(
@@ -204,39 +324,36 @@ def interactive_mode(config):
             show_strength=config.get("show_strength", True),
             show_qrcode=config.get("show_qrcode", False),
         )
-    
+
     print_menu_divider()
-    
+
     save = ask_yes_no(
         f"[cyan]»[/cyan] {t('save_file')}",
-        default=config.get("save_to_file", True),
+        default=config.get("save_to_file", False),
     )
-    
+
     if save:
         filename = ask_string(
             f"[cyan]»[/cyan] {t('filename')}",
             default=config.get("default_filename", "passwords.txt"),
         )
-        
+
         encrypt = ask_yes_no(
             f"[cyan]»[/cyan] {t('encrypt_file')}",
-            default=config.get("encrypt_saved_file", False),
+            default=config.get("encrypt_saved_file", True),
         )
-        
+
         master_password = None
         if encrypt:
-            master_password = ask_string(
-                f"[cyan]»[/cyan] {t('master_password')}",
-                default="",
-                password=True,
-            )
-        
+            master_password = ask_master_password()
+
         save_passwords(passwords, filename, encrypt=encrypt, master_password=master_password)
-        
-        # Save to keyring as well
+
         for i, pwd in enumerate(passwords, 1):
-            save_to_keyring("PassShield", f"password_{i}", pwd)
-    
+            ok, err = save_to_keyring("PassShield", f"password_{i}", pwd)
+            if not ok and err:
+                print_warning(f"Keyring save skipped: {err}")
+
     console.print()
     print_info(t("tip"))
     console.print()
@@ -244,154 +361,271 @@ def interactive_mode(config):
     Prompt.ask(f"[bold yellow]{t('press_enter')}[/bold yellow]")
 
 
-def display_password_rich(password, index, show_strength=True, show_qrcode=False):
-    """Display password with rich interface"""
+def display_password_rich(
+    password,
+    index,
+    show_strength=True,
+    show_qrcode=False,
+    copy_to_clip=False,
+    clear_after=30,
+    check_pwned_flag=False,
+):
+    """Display password with rich interface."""
     t = lambda key: get_text(key, "en")
-    
+
+    # Optional pwned check
+    pwned_result = None
+    if check_pwned_flag:
+        print_info("Checking password against breach databases (k-Anonymity)...")
+        pwned_result = check_pwned(password)
+
     # Password panel
+    panel_content = f"[password]{password}[/password]"
+    if pwned_result and pwned_result.get("checked"):
+        if pwned_result.get("found"):
+            panel_content += f"\n[error]⚠ BREACH ALERT: Seen {pwned_result.get('count', 0)} times in data breaches![/error]"
+        else:
+            panel_content += "\n[success]✓ Not found in known data breaches[/success]"
+
     console.print(Panel.fit(
-        f"[password]{password}[/password]",
+        panel_content,
         title=f"[bold]{t('password_label')} #{index}[/bold]",
         border_style="cyan",
     ))
-    
+
     if show_strength:
         result = check_strength(password)
-        
-        # Strength table
+
         table = Table(title=f"[bold]{t('strength_label')}[/bold]", show_header=False)
         table.add_column("Metric", style="cyan")
         table.add_column("Value", style="magenta")
-        
+
         level_color = result["color"]
         table.add_row("Level", f"[{level_color}]{result['level']}[/{level_color}]")
         table.add_row("Score", f"{result['score']}/{result['max_score']}")
+        table.add_row("Entropy", f"{result.get('entropy_bits', 0):.1f} bits")
         if result.get("crack_time"):
             table.add_row("Crack Time", result["crack_time"])
-        
+
         console.print(table)
-        
+
         if result["feedback"]:
             console.print(f"[bold]{t('feedback_label')}:[/bold]")
             console.print(format_feedback(result["feedback"]))
-    
+
     if show_qrcode:
-        console.print("[info]Generating QR code...[/info]")
-        success, msg = generate_qr_code(password, f"password_{index}_qr.png")
-        if success:
-            print_success(f"{t('qr_generated')} {msg}")
+        qr_art = generate_qr_ascii(password)
+        console.print(f"\n[bold]{t('qr_label')}:[/bold]")
+        console.print(qr_art)
+        console.print()
+
+    if copy_to_clip:
+        tool = _find_clipboard_tool()
+        if tool:
+            success, msg = copy_to_clipboard(password, tool)
+            if success:
+                print_success(f"Copied to clipboard ({tool})")
+                if clear_after > 0:
+                    schedule_clear_clipboard(password, clear_after, tool)
+                    print_info(f"Clipboard will auto-clear in {clear_after}s if unchanged")
+            else:
+                print_error(f"Clipboard copy failed: {msg}")
         else:
-            print_error(f"QR code generation failed: {msg}")
-    
+            print_error("No clipboard utility found (wl-copy, xclip, or xsel)")
+
     console.print()
 
 
 def view_config(config):
-    """Display current configuration"""
+    """Display current configuration."""
     t = lambda key: get_text(key, "en")
-    
+
     clear_screen()
     print_banner("en")
-    
+
     table = Table(title=f"[bold header]{t('config_title')}[/bold header]")
     table.add_column("Setting", style="cyan")
     table.add_column("Value", style="magenta")
-    
+
     table.add_row(t("config_length"), str(config.get("default_length", 16)))
     table.add_row(t("config_language"), config.get("language", "en"))
-    table.add_row(t("config_save"), str(config.get("save_to_file", True)))
-    table.add_row(t("config_encrypt"), str(config.get("encrypt_saved_file", False)))
-    
+    table.add_row(t("config_save"), str(config.get("save_to_file", False)))
+    table.add_row(t("config_encrypt"), str(config.get("encrypt_saved_file", True)))
+    table.add_row(t("config_qr"), str(config.get("show_qrcode", False)))
+
     console.print(table)
+    console.print()
+    print_info(t("config_stored_at").format(path=USER_CONFIG_PATH))
     console.print()
     Prompt.ask(f"[bold yellow]{t('press_enter_back')}[/bold yellow]")
 
 
+# ---------------------------------------------------------------------------
+# Click CLI group
+# ---------------------------------------------------------------------------
 @click.group()
 def cli():
-    """PassShield - Generate secure, unbreakable passwords"""
+    """PassShield - Generate secure, unbreakable passwords."""
     pass
 
 
 @cli.command()
-@click.option("--length", "-l", type=int, default=None, help="Password length")
-@click.option("--count", "-c", type=int, default=1, help="Number of passwords")
-@click.option("--no-upper", is_flag=True, help="Disable uppercase")
-@click.option("--no-lower", is_flag=True, help="Disable lowercase")
+@click.option("--length", "-l", type=click.IntRange(min=MIN_LENGTH, max=MAX_LENGTH),
+              default=None, help=f"Password length ({MIN_LENGTH}-{MAX_LENGTH})")
+@click.option("--count", "-c", type=click.IntRange(min=1, max=1000),
+              default=1, help="Number of passwords to generate")
+@click.option("--no-upper", is_flag=True, help="Disable uppercase letters")
+@click.option("--no-lower", is_flag=True, help="Disable lowercase letters")
 @click.option("--no-digits", is_flag=True, help="Disable digits")
-@click.option("--no-symbols", is_flag=True, help="Disable symbols")
+@click.option("--no-symbols", is_flag=True, help="Disable special symbols")
 @click.option("--ambiguous", is_flag=True, help="Exclude ambiguous characters")
-@click.option("--output", "-o", type=str, default=None, help="Output file")
-@click.option("--encrypt", is_flag=True, help="Encrypt output file")
-@click.option("--qr", is_flag=True, help="Generate QR codes")
+@click.option("-o", "--output", type=str, default=None, help="Output file path")
+@click.option("--encrypt", is_flag=True, help="Encrypt the output file")
+@click.option("--qr", is_flag=True, help="Render QR code in terminal (zero disk footprint)")
+@click.option("--qr-save", type=str, default=None,
+              help="Save QR code as PNG to PATH (security warning applies)")
 @click.option("--no-strength", is_flag=True, help="Disable strength evaluation")
+@click.option("--raw", "-q", is_flag=True, help="Raw output: print only passwords to stdout")
+@click.option("--copy", is_flag=True, help="Copy password to clipboard")
+@click.option("--clear-after", type=int, default=30,
+              help="Seconds to wait before auto-clearing clipboard (0 to disable)")
+@click.option("--preset", type=click.Choice(["api-key", "wifi", "grouped"]),
+              default=None, help="Use a built-in preset (api-key, wifi, grouped)")
+@click.option("--passphrase", is_flag=True, help="Generate a Diceware passphrase")
+@click.option("--words", type=int, default=5,
+              help="Number of words in passphrase (default: 5)")
+@click.option("--separator", type=str, default="-",
+              help="Separator between passphrase words (default: '-')")
+@click.option("--capitalize", is_flag=True, help="Capitalize passphrase words")
+@click.option("--include-number", is_flag=True, help="Append a random digit to passphrase")
+@click.option("--check-pwned", is_flag=True, help="Check password against breach databases (k-Anonymity)")
 def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
-             ambiguous, output, encrypt, qr, no_strength):
-    """Create secure passwords"""
+             ambiguous, output, encrypt, qr, qr_save, no_strength,
+             raw, copy, clear_after, preset, passphrase, words, separator,
+             capitalize, include_number, check_pwned):
+    """Create secure passwords."""
     config = load_config()
     t = lambda key: get_text(key, "en")
-    
-    print_banner("en")
-    
+
+    if not raw:
+        print_banner("en")
+
     use_upper = not no_upper
     use_lower = not no_lower
     use_digits = not no_digits
     use_symbols = not no_symbols
-    
-    pwd_length = length or config.get("default_length", 16)
-    
-    if not (use_upper or use_lower or use_digits or use_symbols):
-        print_error("At least one character type must be selected.")
-        sys.exit(1)
-    
-    try:
-        with Progress() as progress:
-            task = progress.add_task("[cyan]Generating passwords...", total=count)
-            passwords = generate_multiple(
-                count=count,
-                length=pwd_length,
-                use_upper=use_upper,
-                use_lower=use_lower,
-                use_digits=use_digits,
-                use_symbols=use_symbols,
-                exclude_ambiguous=ambiguous,
-                ensure_all_types=True,
+
+    # Handle presets first
+    if preset:
+        try:
+            pwd = _generate_with_preset(preset, length=length)
+            passwords = [pwd]
+        except ValueError as e:
+            print_error(str(e))
+            sys.exit(1)
+    elif passphrase:
+        try:
+            pwd = generate_passphrase(
+                word_count=words,
+                separator=separator,
+                capitalize=capitalize,
+                include_number=include_number,
             )
-            for _ in passwords:
-                progress.advance(task)
-    except ValueError as e:
-        print_error(str(e))
-        sys.exit(1)
-    
+            passwords = [pwd]
+        except ValueError as e:
+            print_error(str(e))
+            sys.exit(1)
+    else:
+        pwd_length = length or config.get("default_length", 16)
+
+        if not (use_upper or use_lower or use_digits or use_symbols):
+            print_error("At least one character type must be selected.")
+            sys.exit(1)
+
+        try:
+            if not raw:
+                with Progress() as progress:
+                    task = progress.add_task("[cyan]Generating passwords...", total=count)
+                    passwords = generate_multiple(
+                        count=count,
+                        length=pwd_length,
+                        use_upper=use_upper,
+                        use_lower=use_lower,
+                        use_digits=use_digits,
+                        use_symbols=use_symbols,
+                        exclude_ambiguous=ambiguous,
+                        ensure_all_types=True,
+                    )
+                    for _ in passwords:
+                        progress.advance(task)
+            else:
+                passwords = generate_multiple(
+                    count=count,
+                    length=pwd_length,
+                    use_upper=use_upper,
+                    use_lower=use_lower,
+                    use_digits=use_digits,
+                    use_symbols=use_symbols,
+                    exclude_ambiguous=ambiguous,
+                    ensure_all_types=True,
+                )
+        except ValueError as e:
+            print_error(str(e))
+            sys.exit(1)
+
+    # Raw mode: print only passwords to stdout
+    if raw:
+        for pwd in passwords:
+            print(pwd)
+        if copy:
+            tool = _find_clipboard_tool()
+            if tool:
+                copy_to_clipboard(passwords[0], tool)
+                if clear_after > 0:
+                    schedule_clear_clipboard(passwords[0], clear_after, tool)
+        sys.exit(0)
+
+    # Normal mode: display each password
     for i, pwd in enumerate(passwords, 1):
         display_password_rich(
             pwd, i,
             show_strength=not no_strength and config.get("show_strength", True),
-            show_qrcode=qr or config.get("show_qrcode", False),
+            show_qrcode=qr or bool(qr_save) or config.get("show_qrcode", False),
+            copy_to_clip=copy,
+            clear_after=clear_after,
+            check_pwned_flag=check_pwned,
         )
-    
+        if qr_save:
+            print_warning(
+                f"Saving QR code to disk: {qr_save}. "
+                f"This writes an unencrypted visual copy of the password."
+            )
+            success, msg = generate_qr_code_png(pwd, qr_save)
+            if success:
+                print_success(f"QR code saved to: {msg} (permissions: 0o600)")
+            else:
+                print_error(f"QR code generation failed: {msg}")
+
     if output:
         master_password = None
         if encrypt:
-            master_password = Prompt.ask(
-                f"[cyan]»[/cyan] {t('master_password')}",
-                default="",
-                password=True,
-            )
+            master_password = ask_master_password()
         save_passwords(passwords, output, encrypt=encrypt, master_password=master_password)
-        
+
         for i, pwd in enumerate(passwords, 1):
-            save_to_keyring("PassShield", f"password_{i}", pwd)
+            ok, err = save_to_keyring("PassShield", f"password_{i}", pwd)
+            if not ok and err:
+                print_warning(f"Keyring save skipped: {err}")
 
 
 @cli.command()
 def interactive():
-    """Start interactive mode"""
+    """Start interactive mode."""
     config = load_config()
-    
+
     while True:
         interactive_mode(config)
-        
+
         t = lambda key: get_text(key, "en")
         again = ask_yes_no(
             f"[cyan]»[/cyan] Generate more passwords?",
@@ -404,28 +638,86 @@ def interactive():
 
 @cli.command()
 def config_cmd():
-    """View and edit configuration"""
+    """View current configuration."""
     config = load_config()
     view_config(config)
 
 
 @cli.command()
 def version():
-    """Show version information"""
-    console.print("[bold]PassShield v2.0.0[/bold]")
+    """Show version information."""
+    console.print("[bold]PassShield v2.1.0[/bold]")
     console.print("Built with rich, zxcvbn, click, cryptography, keyring, qrcode")
 
 
+@cli.command(name="update")
+def update_command():
+    """Check for and apply updates from GitHub."""
+    import subprocess
+
+    print_info("Checking for updates from GitHub...")
+    try:
+        result = subprocess.run(
+            ["git", "pull", "--ff-only", "origin", "main"],
+            cwd=APP_DIR,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        if result.returncode != 0:
+            print_error(f"Update failed: {result.stderr.strip() or result.stdout.strip()}")
+            return
+
+        output = (result.stdout or "").strip()
+        if "Already up to date" in output:
+            print_success("You are already on the latest version.")
+            return
+
+        print_success("Code updated successfully.")
+        print_info(output)
+
+        # Reinstall dependencies automatically if a venv exists
+        venv_python = os.path.join(APP_DIR, "venv", "bin", "python")
+        if os.name == "nt":
+            venv_python_win = os.path.join(APP_DIR, "venv", "Scripts", "python.exe")
+            if os.path.exists(venv_python_win):
+                venv_python = venv_python_win
+
+        req_file = os.path.join(APP_DIR, "requirements.txt")
+        if os.path.exists(venv_python) and os.path.exists(req_file):
+            print_info("Installing/updating dependencies...")
+            dep = subprocess.run(
+                [venv_python, "-m", "pip", "install", "-r", req_file, "-q"],
+                cwd=APP_DIR,
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
+            if dep.returncode == 0:
+                print_success("Dependencies are up to date.")
+            else:
+                print_warning(f"Dependency update failed: {dep.stderr.strip() or dep.stdout.strip()}")
+                print_info(f"Run manually: {venv_python} -m pip install -r requirements.txt")
+        else:
+            print_info("No local venv detected; skipping dependency install.")
+
+        print_success("Update complete. Please restart PassShield.")
+    except FileNotFoundError:
+        print_error("Git is not installed or not in PATH.")
+    except subprocess.TimeoutExpired:
+        print_error("Update timed out.")
+
+
 def main():
-    """Main function"""
+    """Main function."""
     try:
         # If no arguments, start interactive mode
         if len(sys.argv) == 1:
             config = load_config()
-            
+
             while True:
                 interactive_mode(config)
-                
+
                 t = lambda key: get_text(key, "en")
                 again = ask_yes_no(
                     f"[cyan]»[/cyan] Generate more passwords?",

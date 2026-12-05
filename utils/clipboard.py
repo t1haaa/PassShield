@@ -1,0 +1,182 @@
+"""
+Cross-platform clipboard utilities for Linux (Wayland / X11).
+
+Detects and uses native clipboard utilities:
+- wl-copy (Wayland)
+- xclip (X11)
+- xsel (X11 fallback)
+
+Provides secure copy with optional auto-clear timer that only clears
+if the clipboard still contains the copied password.
+"""
+
+import os
+import shutil
+import subprocess
+import threading
+import time
+
+
+def _find_clipboard_tool() -> str | None:
+    """Detect the first available clipboard utility on the system.
+
+    Returns:
+        str | None: Command name (e.g., "wl-copy", "xclip", "xsel") or None.
+    """
+    for tool in ("wl-copy", "xclip", "xsel"):
+        if shutil.which(tool):
+            return tool
+    return None
+
+
+def copy_to_clipboard(text: str, tool: str | None = None) -> tuple[bool, str]:
+    """Copy text to the system clipboard using the best available tool.
+
+    Args:
+        text: The text to copy.
+        tool: Explicit tool name ("wl-copy", "xclip", "xsel") or None to auto-detect.
+
+    Returns:
+        (bool, str): (success, message_or_tool_used)
+    """
+    if tool is None:
+        tool = _find_clipboard_tool()
+
+    if tool is None:
+        return False, "No clipboard utility found (wl-copy, xclip, or xsel)"
+
+    try:
+        if tool == "wl-copy":
+            subprocess.run(
+                [tool],
+                input=text.encode("utf-8"),
+                check=True,
+                timeout=5,
+                capture_output=True,
+            )
+        elif tool == "xclip":
+            subprocess.run(
+                [tool, "-selection", "clipboard"],
+                input=text.encode("utf-8"),
+                check=True,
+                timeout=5,
+                capture_output=True,
+            )
+        elif tool == "xsel":
+            subprocess.run(
+                [tool, "-i", "-b"],
+                input=text.encode("utf-8"),
+                check=True,
+                timeout=5,
+                capture_output=True,
+            )
+        else:
+            return False, f"Unsupported clipboard tool: {tool}"
+
+        return True, tool
+    except (subprocess.SubprocessError, FileNotFoundError, OSError) as e:
+        return False, f"Clipboard copy failed: {e}"
+
+
+def get_clipboard(tool: str | None = None) -> tuple[bool, str]:
+    """Read current clipboard contents.
+
+    Args:
+        tool: Explicit tool name or None to auto-detect.
+
+    Returns:
+        (bool, str): (success, clipboard_contents_or_error)
+    """
+    if tool is None:
+        tool = _find_clipboard_tool()
+
+    if tool is None:
+        return False, "No clipboard utility found"
+
+    try:
+        if tool == "wl-copy":
+            result = subprocess.run(
+                [tool, "-o"],
+                capture_output=True,
+                timeout=5,
+            )
+        elif tool == "xclip":
+            result = subprocess.run(
+                [tool, "-selection", "clipboard", "-o"],
+                capture_output=True,
+                timeout=5,
+            )
+        elif tool == "xsel":
+            result = subprocess.run(
+                [tool, "-o", "-b"],
+                capture_output=True,
+                timeout=5,
+            )
+        else:
+            return False, f"Unsupported clipboard tool: {tool}"
+
+        if result.returncode == 0:
+            return True, result.stdout.decode("utf-8", errors="replace")
+        return False, f"Clipboard read failed (exit {result.returncode})"
+    except (subprocess.SubprocessError, FileNotFoundError, OSError) as e:
+        return False, f"Clipboard read failed: {e}"
+
+
+def schedule_clear_clipboard(
+    password: str,
+    delay_seconds: int,
+    tool: str | None = None,
+) -> threading.Thread | None:
+    """Spawn a detached timer thread that clears the clipboard after a delay,
+    but only if the clipboard still contains the given password.
+
+    Args:
+        password: The password that was copied.
+        delay_seconds: Seconds to wait before clearing (0 to disable).
+        tool: Explicit clipboard tool or None to auto-detect.
+
+    Returns:
+        threading.Thread | None: The timer thread, or None if disabled/failed.
+    """
+    if delay_seconds <= 0:
+        return None
+
+    if tool is None:
+        tool = _find_clipboard_tool()
+    if tool is None:
+        return None
+
+    def _clear_if_still_password() -> None:
+        time.sleep(delay_seconds)
+        success, current = get_clipboard(tool)
+        if success and current.strip() == password:
+            try:
+                if tool == "wl-copy":
+                    subprocess.run(
+                        [tool],
+                        input=b"",
+                        check=True,
+                        timeout=5,
+                        capture_output=True,
+                    )
+                elif tool == "xclip":
+                    subprocess.run(
+                        [tool, "-selection", "clipboard"],
+                        input=b"",
+                        check=True,
+                        timeout=5,
+                        capture_output=True,
+                    )
+                elif tool == "xsel":
+                    subprocess.run(
+                        [tool, "-c", "-b"],
+                        check=True,
+                        timeout=5,
+                        capture_output=True,
+                    )
+            except (subprocess.SubprocessError, FileNotFoundError, OSError):
+                pass  # Best-effort clear; don't crash
+
+    thread = threading.Thread(target=_clear_if_still_password, daemon=True)
+    thread.start()
+    return thread

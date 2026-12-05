@@ -1,0 +1,25 @@
+# PassShield - Example Configuration (tracked in git)
+# User-local overrides are stored in ~/.config/passshield/config.yaml
+# and are never committed to version control.
+
+default_length: 16
+min_length: 8
+max_length: 128
+default_count: 1
+
+use_uppercase: true
+use_lowercase: true
+use_digits: true
+use_symbols: true
+exclude_ambiguous: false
+
+# Security: passwords are NOT saved to disk by default.
+# When saved, they are encrypted by default.
+save_to_file: false
+encrypt_saved_file: true
+default_filename: passwords.txt
+
+language: en
+
+show_strength: true
+show_qrcode: false

@@ -1,193 +1,304 @@
-# 🔐 PassShield v2.0
+﻿# ðŸ” PassShield v2.1.0
 
-> Strong Password Generator for Kali Linux - Generate unbreakable passwords.
-> Built with advanced Python libraries for a beautiful terminal interface and realistic strength evaluation.
-
----
-
-## 📸 Interface
-
-When running the tool, a colorful and attractive interface appears using the **Rich** library with:
-- ASCII banner
-- Strength evaluation tables
-- Beautiful password panels
-- QR code support
-- Encrypted file saving
+> Strong Password Generator for Kali Linux and modern Linux distributions.
+> Generate cryptographically secure passwords, passphrases, API keys, and more from the terminal.
 
 ---
 
-## ✨ Features
+## ðŸ“¸ Features at a Glance
 
-| Feature | Library Used |
+| Feature | Description |
 |---------|-------------|
-| Beautiful Terminal UI (Rich UI) | `rich` |
-| Realistic Strength Evaluation (zxcvbn) | `zxcvbn` |
-| Professional CLI Interface | `click` |
-| File Encryption | `cryptography` |
-| Secure System Storage | `keyring` |
-| QR Code Generation | `qrcode[pil]` |
-| YAML Configuration Files | `pyyaml` |
-| Environment Variables | `python-dotenv` |
-| Cryptographic Security (secrets) | `secrets` (standard library) |
+| **Cryptographically Secure** | Uses Python's `secrets` module (not `random`) |
+| **Diceware Passphrases** | Memorable, high-entropy word-based passwords |
+| **CLI Presets** | `api-key`, `wifi`, `grouped` one-shot generation |
+| **Raw Mode** | `--raw` / `-q` for script integration (stdout only) |
+| **Clipboard Support** | `--copy` with auto-clear timer (`--clear-after`) |
+| **Terminal QR Codes** | `--qr` renders QR in terminal (zero disk footprint) |
+| **Entropy Metrics** | Mathematical bits of entropy alongside zxcvbn score |
+| **Breach Check** | `--check-pwned` via k-Anonymity (HaveIBeenPwned) |
+| **File Encryption** | AES-256 (Fernet) with per-file random salt + PBKDF2 |
+| **Zero Network by Default** | No network calls unless `--check-pwned` or `--update` is used |
+| **Strict Permissions** | All saved files use `0o600` (owner read/write only) |
 
 ---
 
-## 📂 Project Structure
+## ðŸš€ Installation
 
-```
-password-generator/
-├── main.py                 # Main entry point (Click + Rich)
-├── README.md               # Documentation
-├── LICENSE                 # MIT License
-├── requirements.txt        # All dependencies
-├── .env.example            # Example environment variables
-├── config/
-│   └── config.yaml         # Tool configuration
-├── core/                   # Core module
-│   ├── __init__.py
-│   ├── generator.py        # Password generator (secrets)
-│   ├── strength.py         # Strength evaluation (zxcvbn)
-│   ├── translations.py     # Texts (English only)
-│   ├── storage.py          # Encryption & storage (cryptography, keyring)
-│   └── qrcode_gen.py       # QR codes (qrcode)
-├── utils/                  # Utilities
-│   ├── __init__.py
-│   ├── colors.py           # Rich colors
-│   ├── banner.py           # Rich banner
-│   └── file_handler.py     # File saving
-└── assets/                 # Additional files (QR images, etc.)
-```
+### Option 1: pipx (Recommended â€” isolated, no PEP 668 conflicts)
 
----
-
-## 🚀 Installation on Kali Linux
-
-### 1. Navigate to the folder
 ```bash
-cd ~/Desktop/PassShield
+# Install from local source
+pipx install .
+
+# Or install directly from GitHub
+pipx install git+https://github.com/t1haaa/PassShield.git
+
+# Usage
+passshield generate -l 20 -c 3
+passshield --help
 ```
 
-### 2. Grant execution permissions
-```bash
-chmod +x install.sh run.sh
-```
+### Option 2: Installer Script (Kali Linux)
 
-### 3. Run installation (creates environment and installs libraries automatically)
 ```bash
+curl -L https://raw.githubusercontent.com/t1haaa/PassShield/main/install.sh -o install.sh
+chmod +x install.sh
 ./install.sh
+
+# Usage (passshield is available globally via ~/.local/bin/passshield)
+passshield generate -l 20 -c 3
 ```
 
-### 4. Run the tool
-```bash
-./run.sh
-```
+### Option 3: Direct from Source
 
-Or directly via command line:
 ```bash
-./run.sh generate --length 20 --count 3
+git clone https://github.com/t1haaa/PassShield.git
+cd PassShield
+chmod +x install.sh run.sh
+./install.sh
+# or directly:
+./run.sh generate -l 20 -c 3
 ```
 
 ---
 
-## 📋 Usage Examples
+## ðŸ“– Usage Examples
+
+### Basic Password Generation
 
 ```bash
-# Run interactively
-./run.sh
+# Interactive mode (rich interface)
+passshield
 
-# Generate 20-character password
-./run.sh generate --length 20
+# Generate one 16-character password
+passshield generate -l 16
 
-# Generate 5 passwords of 24 characters
-./run.sh generate --length 24 --count 5
+# Generate 3 passwords of 24 characters
+passshield generate -l 24 -c 3
 
 # Without special symbols
-./run.sh generate --length 16 --no-symbols
+passshield generate -l 16 --no-symbols
 
-# Exclude ambiguous characters
-./run.sh generate --length 16 --ambiguous
-
-# Save to file with encryption and QR codes
-./run.sh generate --length 20 --count 3 --output passwords.txt --encrypt --qr
-
-# Help
-./run.sh --help
-./run.sh generate --help
+# Exclude ambiguous characters (Il1O0S5Zs2zB8)
+passshield generate -l 16 --ambiguous
 ```
 
----
+### Raw / Silent Mode (for scripts & automation)
 
-## 🔒 Why These Passwords Are Unbreakable
+```bash
+# Print only passwords to stdout (one per line)
+passshield generate --raw --length 20 --count 5
 
-1. **`secrets` module**: Uses cryptographically secure random number generator, not the regular `random`.
-2. **`zxcvbn` library**: Realistic password strength evaluation based on real attack patterns (dictionaries, repetition, keyboard patterns).
-3. **Secure shuffling**: Characters are shuffled using `secrets.SystemRandom().shuffle()`.
-4. **File encryption**: Saved files can be encrypted using `cryptography` (Fernet + PBKDF2).
-5. **Secure storage**: Supports saving to system keyring via `keyring`.
+# Short flag equivalent
+passshield generate -q -l 16
 
----
+# Use in a Bash script
+PASS=$(passshield generate --raw --length 32)
+echo "Generated: $PASS"
+```
 
-## 📦 System Requirements
+### CLI Presets (fast single-flag generation)
 
-- Python 3.8 or higher
-- Operating system supporting ANSI colors (Kali Linux, Ubuntu, Debian, macOS, Windows)
-- Pillow library for QR image generation (included in `qrcode[pil]`)
+```bash
+# API key (64-char URL-safe Base64 token)
+passshield generate --preset api-key --raw
 
----
+# WiFi password (24-char, router-safe symbols only)
+passshield generate --preset wifi --raw
 
-## ⚙️ Configuration (config.yaml)
+# Grouped password (readable chunks with separators)
+passshield generate --preset grouped --raw
 
-You can modify settings in `config/config.yaml`:
+# Custom grouped length and chunk size
+passshield generate --preset grouped --length 32 --raw
+```
+
+### Diceware Passphrases (memorable, high-entropy)
+
+```bash
+# Default: 5 words separated by hyphens
+passshield generate --passphrase --raw
+
+# Custom word count and separator
+passshield generate --passphrase --words 6 --separator " " --raw
+
+# Capitalize each word and append a random digit
+passshield generate --passphrase --capitalize --include-number --raw
+```
+
+### Clipboard Support (secure copy with auto-clear)
+
+```bash
+# Copy to clipboard, auto-clear after 30 seconds
+passshield generate --length 20 --copy
+
+# Custom auto-clear delay (0 to disable)
+passshield generate --length 20 --copy --clear-after 60
+passshield generate --length 20 --copy --clear-after 0
+```
+
+> Requires `wl-copy` (Wayland), `xclip`, or `xsel` (X11) installed on your system.
+
+### Terminal QR Codes (zero disk footprint)
+
+```bash
+# Render QR code directly in terminal
+passshield generate --length 20 --qr
+
+# Save QR as PNG (explicit opt-in, with security warning)
+passshield generate --length 20 --qr-save mypass_qr.png
+```
+
+> âš ï¸ `--qr-save` writes an unencrypted visual copy to disk. Use with caution.
+
+### Breach Database Check (k-Anonymity)
+
+```bash
+# Check if password appears in known data breaches
+passshield generate --length 20 --check-pwned --raw
+
+# Opt-in only â€” no network request unless this flag is used
+```
+
+> Uses the HaveIBeenPwned k-Anonymity API. Only the first 5 hex characters of the SHA-1 hash are sent. Never sends your actual password.
+
+### File Output (encrypted by default)
+
+```bash
+# Save to file (encrypted, 0o600 permissions)
+passshield generate -l 20 -c 3 -o passwords.txt --encrypt
+
+# Plaintext (not recommended)
+passshield generate -l 20 -o passwords.txt --no-encrypt
+```
+
+### Configuration
+
+User config is stored at `~/.config/passshield/config.yaml` (XDG-compliant, never tracked in git):
 
 ```yaml
 default_length: 16
-min_length: 8
-max_length: 128
-default_count: 1
-use_uppercase: true
-use_lowercase: true
-use_digits: true
-use_symbols: true
-exclude_ambiguous: false
-save_to_file: true
-default_filename: passwords.txt
-encrypt_saved_file: false
-language: en
+save_to_file: false
+encrypt_saved_file: true
 show_strength: true
 show_qrcode: false
 ```
 
----
-
-## 🔐 Environment Variables (.env)
-
-Copy `.env.example` to `.env` and modify values:
-
+View current config:
 ```bash
-cp .env.example .env
+passshield config
 ```
 
 ---
 
-## ⚠️ Security Warning
+## ðŸ”’ Security Model
 
-- Never share generated passwords with anyone.
-- Store passwords in a trusted password manager (Bitwarden, KeePass, 1Password).
-- If you use encryption, don't forget the master password.
-- The tool generates random passwords each run, so make sure to save the password before closing the program.
+### Cryptographic Randomness
+
+All randomness is sourced exclusively from Python's `secrets` module:
+- `secrets.choice()` for character selection
+- `secrets.SystemRandom().shuffle()` for shuffling
+- `secrets.token_urlsafe()` for API keys
+- `os.urandom()` for encryption salts
+
+The non-cryptographic `random` module is **never** used.
+
+### File Encryption
+
+Saved files use:
+- **Fernet** (AES-128-CBC + HMAC-SHA256) symmetric encryption
+- **PBKDF2-HMAC-SHA256** with 480,000 iterations for key derivation
+- **Fresh 16-byte random salt** per encryption operation (prepended to ciphertext)
+- **0o600 file permissions** (owner read/write only)
+
+### k-Anonymity Breach Check
+
+When `--check-pwned` is used:
+1. SHA-1 hash of password is computed locally
+2. Only the first 5 hex characters are sent to `api.pwnedpasswords.com`
+3. Remaining suffix is matched locally against the API response
+4. Your password is never transmitted in full
+
+### Clipboard Security
+
+- `--copy` copies to clipboard via `wl-copy`, `xclip`, or `xsel`
+- `--clear-after` spawns a detached timer that clears the clipboard **only if** it still contains the copied password
+- Default auto-clear: 30 seconds (use `--clear-after 0` to disable)
 
 ---
 
-## 📄 License
+## ðŸ“¦ Mathematical Entropy
 
-This tool is available under the MIT License. See `LICENSE` file for details.
+Each password includes an entropy measurement in bits:
+
+| Password Type | Entropy Formula |
+|--------------|----------------|
+| Character password | `E = L Ã— log2(N)` where L=length, N=charset size |
+| Diceware passphrase | `E = W Ã— log2(D)` where W=word count, D=wordlist size |
+
+Example output:
+```
+STRENGTH
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚ Level      â”‚ Very Strong (Practically Unbreakable) â”‚
+â”‚ Score      â”‚ 4/4                                   â”‚
+â”‚ Entropy    â”‚ 104.8 bits                            â”‚
+â”‚ Crack Time â”‚ centuries                             â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+```
 
 ---
 
-## 🤝 Contributing
+## ðŸ§ª Development & Testing
 
-The project is open source and contributions are welcome via Pull Requests.
+### Run Tests
+
+```bash
+# Install dev dependencies
+pip install -e ".[dev]"
+
+# Run all tests
+python -m pytest tests/ -v
+
+# Run with coverage
+python -m pytest tests/ --cov=core --cov=utils --cov=main
+```
+
+### Security Scanning
+
+```bash
+# Bandit security linter
+bandit -r core/ utils/ main.py
+```
+
+### CI/CD
+
+GitHub Actions workflow (`.github/workflows/ci.yml`) runs on every push and PR:
+- Tests on Python 3.10, 3.11, 3.12
+- Bandit security scan
+- Release checksums (SHA256SUMS) for tagged versions
 
 ---
 
-**PassShield v2.0** - Generate passwords that are practically unbreakable.
+## ðŸ“„ Release Checksums
+
+For each tagged release (`v*.*.*`), SHA256 checksums are generated:
+
+```bash
+# Verify a release
+sha256sum -c SHA256SUMS
+```
+
+---
+
+## ðŸ“„ License
+
+MIT License. See `LICENSE` file for details.
+
+---
+
+**PassShield v2.1.0** â€” Generate passwords that are practically unbreakable.  
+Built for Kali Linux and modern Linux distributions.
+
+

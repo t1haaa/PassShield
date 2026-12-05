@@ -1,5 +1,6 @@
 """
-Banner module using rich library
+Banner module using rich library.
+Displays PassShield ASCII art with no external dependencies beyond rich.
 """
 
 from rich.console import Console
@@ -11,7 +12,13 @@ from utils.colors import console, print_header, print_success, print_error, prin
 
 def get_banner(language="en"):
     """
-    Return tool banner with rich formatting
+    Return tool banner with rich formatting.
+
+    Args:
+        language: Language code (currently only "en" is supported).
+
+    Returns:
+        rich.panel.Panel: Rendered banner panel.
     """
     subtitle = "PassShield"
     desc = "Strong Password Generator - For Kali Linux"
@@ -23,7 +30,7 @@ def get_banner(language="en"):
 ║  ██╔████╔██║███████║██║     █████╗  ██████╔╝███████║██╔██╗ ██║ ╚████╔╝       ║
 ║  ██║╚██╔╝██║██╔══██║██║     ██╔══╝  ██╔══██╗██╔══██║██║╚██╗██║  ╚██╔╝        ║
 ║  ██║ ╚═╝ ██║██║  ██║╚██████╗███████╗██║  ██║██║  ██║██║ ╚████║   ██║         ║
-║  ╚═╝     ╚═╝╚═╝  ╚═╝ ╚═════╝╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═══╝   ╚═╝         ║
+║  ╚═╝     ╚═╝╚═╝  ╚═════╝╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═══╝   ╚═╝         ║
 ║                                                                              ║
 ║  ╔═══════════════════════════════════════════════╗                            ║
 ║  ║         ██████╗ ██╗   ██╗███╗   ███╗██████╗  ║                            ║
@@ -57,10 +64,10 @@ def get_banner(language="en"):
 
 
 def print_banner(language="en"):
-    """Print banner to screen"""
+    """Print banner to screen."""
     console.print(get_banner(language))
 
 
 def print_menu_divider():
-    """Print menu divider"""
+    """Print menu divider."""
     console.print("─" * 70, style="blue")
