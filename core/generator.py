@@ -290,7 +290,7 @@ def generate_passphrase(
     if not isinstance(word_count, int) or word_count < 1 or word_count > 20:
         raise ValueError("word_count must be an integer between 1 and 20")
     if separator is None:
-        separator = ""
+        separator = "-"
 
     words = _load_wordlist()
     if not words:

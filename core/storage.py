@@ -149,13 +149,17 @@ def save_passwords_secure(passwords, filename, encrypt=False, master_password=No
         content = encrypt_data(content, master_password)
 
     try:
-        # Write as bytes if encrypted, text otherwise
-        mode = "wb" if encrypt else "w"
-        encoding = None if encrypt else "utf-8"
-        with open(filename, mode, encoding=encoding) as f:
-            f.write(content)
+        # Create/write with restrictive permissions from the start to avoid a race.
+        flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+        fd = os.open(filename, flags, 0o600)
+        if encrypt:
+            with os.fdopen(fd, "wb") as f:
+                f.write(content)
+        else:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(content)
 
-        # Enforce strict POSIX permissions immediately after creation
+        # Enforce strict POSIX permissions (defense-in-depth)
         _set_strict_permissions(filename)
 
         return True, filename

@@ -23,22 +23,17 @@ import yaml
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import click
-from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
-from rich.prompt import Prompt, Confirm
+from rich.prompt import Prompt
 
-from rich.text import Text
-from rich.align import Align
-
-from utils.colors import console, print_success, print_error, print_info, print_warning, print_password
+from utils.colors import console, print_success, print_error, print_info, print_warning
 from utils.banner import print_banner, print_menu_divider
-from utils.clipboard import copy_to_clipboard, get_clipboard, schedule_clear_clipboard, schedule_clear_clipboard_detached, _find_clipboard_tool
+from utils.clipboard import copy_to_clipboard, schedule_clear_clipboard_detached, _find_clipboard_tool
 from core.qrcode_gen import generate_qr_ascii, generate_qr_code_png
 from utils.file_handler import save_passwords
 from core.generator import (
     generate_multiple,
-    generate_password,
     generate_api_key,
     generate_wifi_password,
     generate_grouped_password,
@@ -46,7 +41,7 @@ from core.generator import (
     MIN_LENGTH,
     MAX_LENGTH,
 )
-from core.strength import check_strength, format_feedback, calculate_entropy
+from core.strength import check_strength, format_feedback
 from core.storage import check_pwned
 from core.translations import get_text, get_language_name, TRANSLATIONS
 
@@ -326,8 +321,33 @@ def interactive_mode(config):
 
     print_menu_divider()
 
+    if passwords:
+        copy_it = ask_yes_no(
+            "[cyan]>[/cyan] Copy password to clipboard?",
+            default=False,
+        )
+        if copy_it:
+            if len(passwords) != 1:
+                print_warning("Multiple passwords generated; copying the first one.")
+            tool = _find_clipboard_tool()
+            if tool:
+                ok, msg = copy_to_clipboard(passwords[0], tool)
+                if ok:
+                    print_success(f"Copied to clipboard ({tool})")
+                    clear_after = ask_int("[cyan]>[/cyan] Auto-clear clipboard after seconds (0 to disable)", default=30, min_val=0, max_val=3600)
+                    if clear_after > 0:
+                        scheduled = schedule_clear_clipboard_detached(passwords[0], clear_after, tool)
+                        if scheduled:
+                            print_info(f"Clipboard will auto-clear in {clear_after}s if unchanged")
+                        else:
+                            print_warning("Could not schedule clipboard auto-clear")
+                else:
+                    print_error(f"Clipboard copy failed: {msg}")
+            else:
+                print_error("No clipboard utility found (wl-copy/wl-paste, xclip, or xsel)")
+
     save = ask_yes_no(
-        f"[cyan]»[/cyan] {t('save_file')}",
+        f"[cyan]>[/cyan] {t('save_file')}",
         default=config.get("save_to_file", False),
     )
 
@@ -345,6 +365,8 @@ def interactive_mode(config):
         master_password = None
         if encrypt:
             master_password = ask_master_password()
+        else:
+            print_warning("Saving without encryption stores passwords in plaintext on disk.")
 
         save_passwords(passwords, filename, encrypt=encrypt, master_password=master_password)
 
@@ -360,8 +382,6 @@ def display_password_rich(
     index,
     show_strength=True,
     show_qrcode=False,
-    copy_to_clip=False,
-    clear_after=30,
     check_pwned_flag=False,
 ):
     """Display password with rich interface."""
@@ -377,9 +397,9 @@ def display_password_rich(
     panel_content = f"[password]{password}[/password]"
     if pwned_result and pwned_result.get("checked"):
         if pwned_result.get("found"):
-            panel_content += f"\n[error]⚠ BREACH ALERT: Seen {pwned_result.get('count', 0)} times in data breaches![/error]"
+            panel_content += f"\n[error]Breach alert: seen {pwned_result.get('count', 0)} times in data breaches![/error]"
         else:
-            panel_content += "\n[success]✓ Not found in known data breaches[/success]"
+            panel_content += "\n[success]Not found in known data breaches[/success]"
 
     console.print(Panel.fit(
         panel_content,
@@ -413,25 +433,7 @@ def display_password_rich(
         console.print(qr_art)
         console.print()
 
-    if copy_to_clip:
-        tool = _find_clipboard_tool()
-        if tool:
-            success, msg = copy_to_clipboard(password, tool)
-            if success:
-                print_success(f"Copied to clipboard ({tool})")
-                if clear_after > 0:
-                    scheduled = schedule_clear_clipboard_detached(password, clear_after, tool)
-                    if scheduled:
-                        print_info(f"Clipboard will auto-clear in {clear_after}s if unchanged")
-                    else:
-                        print_warning("Could not schedule clipboard auto-clear")
-            else:
-                print_error(f"Clipboard copy failed: {msg}")
-        else:
-            print_error("No clipboard utility found (wl-copy, xclip, or xsel)")
-
     console.print()
-
 
 def view_config(config):
     """Display current configuration."""
@@ -580,8 +582,6 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
             pwd, i,
             show_strength=not no_strength and config.get("show_strength", True),
             show_qrcode=qr or bool(qr_save) or config.get("show_qrcode", False),
-            copy_to_clip=False,
-            clear_after=clear_after,
             check_pwned_flag=check_pwned,
         )
         if qr_save:
@@ -624,6 +624,8 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
         master_password = None
         if encrypt:
             master_password = ask_master_password()
+        else:
+            print_warning("Saving without encryption stores passwords in plaintext on disk.")
         save_passwords(passwords, output, encrypt=encrypt, master_password=master_password)
 
 

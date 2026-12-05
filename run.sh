@@ -53,23 +53,7 @@ setup_environment() {
 # Main
 # ------------------------------------------------------------------
 main() {
-    clear
-
-    echo -e "${CYAN}"
-    echo "╔═══════════════════════════════════════════════════════════════╗"
-    echo "║                                                              ║"
-    echo "║              PassShield for Kali Linux                       ║"
-    echo "║                                                              ║"
-    echo "║      Strong Password Generator - Secure Passwords           ║"
-    echo "║                                                              ║"
-    echo "╚═══════════════════════════════════════════════════════════════╝"
-    echo -e "${NC}"
-
     setup_environment
-
-    echo ""
-    print_success "Environment ready! Starting PassShield..."
-    echo ""
 
     # Execute using the venv python explicitly
     "$SCRIPT_DIR/venv/bin/python" "$SCRIPT_DIR/main.py" "$@"

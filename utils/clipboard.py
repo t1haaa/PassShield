@@ -97,8 +97,11 @@ def get_clipboard(tool: str | None = None) -> tuple[bool, str]:
 
     try:
         if tool == "wl-copy":
+            read_cmd = ["wl-paste", "--no-newline"]
+            if not shutil.which("wl-paste"):
+                return False, "wl-paste not found"
             result = subprocess.run(
-                [tool, "-o"],
+                read_cmd,
                 capture_output=True,
                 timeout=5,
             )
@@ -219,9 +222,9 @@ password, delay, tool = data['password'], int(data['delay']), data['tool']
 time.sleep(delay)
 try:
     if tool == 'wl-copy':
-        r = subprocess.run([tool, '-o'], capture_output=True, timeout=5)
+        r = subprocess.run(['wl-paste', '--no-newline'], capture_output=True, timeout=5)
         if r.returncode == 0 and r.stdout.decode('utf-8', errors='replace').strip() == password:
-            subprocess.run([tool], input=b'', check=True, timeout=5, capture_output=True)
+            subprocess.run(['wl-copy'], input=b'', check=True, timeout=5, capture_output=True)
     elif tool == 'xclip':
         r = subprocess.run([tool, '-selection', 'clipboard', '-o'], capture_output=True, timeout=5)
         if r.returncode == 0 and r.stdout.decode('utf-8', errors='replace').strip() == password:
