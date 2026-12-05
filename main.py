@@ -692,6 +692,85 @@ def view_config(config, plain: bool = False, *, clear_first: bool = False, show_
 # ---------------------------------------------------------------------------
 # Click CLI group
 # ---------------------------------------------------------------------------
+def _auto_update_on_startup():
+    """Check for updates on startup and apply them automatically when available."""
+    # Keep raw/script output clean
+    if "--raw" in sys.argv:
+        return
+    # Avoid recursion/noise when explicitly running update command
+    if len(sys.argv) > 1 and sys.argv[1] in {"update", "--help", "-h", "version"}:
+        return
+    # Allow CI/tests/advanced users to disable explicitly
+    if os.environ.get("PASSHIELD_NO_AUTO_UPDATE", "").strip() == "1":
+        return
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return
+    if not os.path.isdir(os.path.join(APP_DIR, ".git")):
+        return
+
+    import subprocess
+    ref = os.environ.get("PASSHIELD_UPDATE_REF", "").strip() or "main"
+    try:
+        fetch = subprocess.run(
+            ["git", "fetch", "--depth", "1", "origin", ref],
+            cwd=APP_DIR,
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
+        if fetch.returncode != 0:
+            return
+
+        # Determine if update is available
+        local = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=APP_DIR, capture_output=True, text=True, timeout=10,
+        )
+        remote_ref = ref if os.environ.get("PASSHIELD_UPDATE_REF", "").strip() else "origin/main"
+        remote = subprocess.run(
+            ["git", "rev-parse", remote_ref],
+            cwd=APP_DIR, capture_output=True, text=True, timeout=10,
+        )
+        if local.returncode != 0 or remote.returncode != 0:
+            return
+        if local.stdout.strip() == remote.stdout.strip():
+            return
+
+        print_info("Update available. Applying update automatically...")
+        if os.environ.get("PASSHIELD_UPDATE_REF", "").strip():
+            result = subprocess.run(
+                ["git", "checkout", "--detach", ref],
+                cwd=APP_DIR, capture_output=True, text=True, timeout=60,
+            )
+        else:
+            result = subprocess.run(
+                ["git", "pull", "--ff-only", "origin", "main"],
+                cwd=APP_DIR, capture_output=True, text=True, timeout=60,
+            )
+        if result.returncode != 0:
+            print_warning(f"Auto-update failed: {result.stderr.strip() or result.stdout.strip()}")
+            return
+
+        # Reinstall dependencies automatically if a venv exists
+        venv_python = os.path.join(APP_DIR, "venv", "bin", "python")
+        if os.name == "nt":
+            venv_python_win = os.path.join(APP_DIR, "venv", "Scripts", "python.exe")
+            if os.path.exists(venv_python_win):
+                venv_python = venv_python_win
+        req_file = os.path.join(APP_DIR, "requirements.txt")
+        if os.path.exists(venv_python) and os.path.exists(req_file):
+            subprocess.run(
+                [venv_python, "-m", "pip", "install", "-r", req_file, "-q"],
+                cwd=APP_DIR, capture_output=True, text=True, timeout=300,
+            )
+
+        print_success("Update applied. Please run the command again.")
+        sys.exit(0)
+    except Exception:
+        # Never break tool startup because of update check
+        return
+
+
 @click.group(epilog="""Examples:
   passshield generate -l 20 -c 3
   passshield generate --preset wifi --raw
@@ -701,7 +780,7 @@ def view_config(config, plain: bool = False, *, clear_first: bool = False, show_
   passshield decrypt passwords.txt.enc --plain""")
 def cli():
     """PassShield - Secure password generator & strength analyzer."""
-    pass
+    _auto_update_on_startup()
 
 
 @cli.command()
@@ -1127,6 +1206,7 @@ def main():
         configure_console(no_color=bool(os.environ.get("NO_COLOR")))
         # If no arguments, start interactive menu mode
         if len(sys.argv) == 1:
+            _auto_update_on_startup()
             config = load_config()
             interactive_mode(config)
         else:
