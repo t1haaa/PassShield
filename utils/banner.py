@@ -34,7 +34,7 @@ def print_banner(language="en", *, compact: bool = False):
         console.print(line, style=f"bold {color}")
 
     console.print()
-    console.print("  [bold bright_white]PassShield[/bold bright_white] [muted](Python CLI)[/muted]  [green]⬢[/green] [muted]shield • keyhole • secure[/muted]")
+    console.print("  [bold bright_white]PassShield[/bold bright_white] [muted](Python CLI)[/muted]")
     console.print(f"  [muted]{TAGLINE}[/muted]")
     if not compact:
         console.print(f"  [warning]{SUBTAGLINE}[/warning]")
