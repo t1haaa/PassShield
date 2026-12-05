@@ -1,0 +1,22 @@
+# Strong Password Generator Configuration
+# إعدادات أداة إنشاء كلمات المرور
+
+default_length: 16
+min_length: 8
+max_length: 128
+default_count: 1
+
+use_uppercase: true
+use_lowercase: true
+use_digits: true
+use_symbols: true
+exclude_ambiguous: false
+
+save_to_file: true
+default_filename: passwords.txt
+encrypt_saved_file: false
+
+language: en
+
+show_strength: true
+show_qrcode: false

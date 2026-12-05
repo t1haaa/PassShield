@@ -1,0 +1,16 @@
+# Strong Password Generator - Dependencies
+# Core
+rich>=13.0.0
+zxcvbn>=2.0.0
+click>=8.1.0
+
+# Security & Encryption
+cryptography>=42.0.0
+keyring>=25.0.0
+
+# QR Code
+qrcode[pil]>=7.4.0
+
+# Configuration
+pyyaml>=6.0.1
+python-dotenv>=1.0.0
