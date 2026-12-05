@@ -513,6 +513,32 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
         print_error("--clear-after must be 0 or greater")
         sys.exit(1)
 
+    if preset and passphrase:
+        print_error("Cannot use --preset and --passphrase together.")
+        sys.exit(1)
+
+    if not passphrase and (capitalize or include_number or words != 5 or separator != "-"):
+        print_error("--words/--separator/--capitalize/--include-number require --passphrase.")
+        sys.exit(1)
+
+    if raw:
+        incompatible = []
+        if output:
+            incompatible.append("--output")
+        if encrypt:
+            incompatible.append("--encrypt")
+        if qr_save:
+            incompatible.append("--qr-save")
+        if qr:
+            incompatible.append("--qr")
+        if check_pwned:
+            incompatible.append("--check-pwned")
+        if no_strength:
+            incompatible.append("--no-strength")
+        if incompatible:
+            print(f"Error: --raw cannot be combined with: {', '.join(incompatible)}", file=sys.stderr)
+            sys.exit(1)
+
     use_upper = not no_upper
     use_lower = not no_lower
     use_digits = not no_digits
@@ -568,12 +594,20 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
         if copy:
             if len(passwords) == 1:
                 tool = _find_clipboard_tool()
-                if tool:
-                    copy_to_clipboard(passwords[0], tool)
-                    if clear_after > 0:
-                        schedule_clear_clipboard_detached(passwords[0], clear_after, tool)
+                if not tool:
+                    print("Error: no clipboard utility found (wl-copy/wl-paste, xclip, or xsel).", file=sys.stderr)
+                    sys.exit(1)
+                ok, msg = copy_to_clipboard(passwords[0], tool)
+                if not ok:
+                    print(f"Error: {msg}", file=sys.stderr)
+                    sys.exit(1)
+                if clear_after > 0:
+                    scheduled = schedule_clear_clipboard_detached(passwords[0], clear_after, tool)
+                    if not scheduled:
+                        print("Warning: could not schedule clipboard auto-clear.", file=sys.stderr)
             else:
-                print("Warning: --copy ignored when generating multiple passwords. Use --count 1.", file=sys.stderr)
+                print("Error: --copy requires --count 1.", file=sys.stderr)
+                sys.exit(1)
         sys.exit(0)
 
     # Normal mode: display each password

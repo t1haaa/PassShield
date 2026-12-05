@@ -289,8 +289,8 @@ def generate_passphrase(
     """
     if not isinstance(word_count, int) or word_count < 1 or word_count > 20:
         raise ValueError("word_count must be an integer between 1 and 20")
-    if separator is None:
-        separator = "-"
+    if separator is None or separator == "":
+        raise ValueError("separator must not be empty")
 
     words = _load_wordlist()
     if not words:
@@ -299,7 +299,7 @@ def generate_passphrase(
     selected = [secrets.choice(words) for _ in range(word_count)]
 
     if capitalize:
-        selected = [w.capitalize() for w in selected]
+        selected = ["-".join(part[:1].upper() + part[1:] for part in w.split("-")) for w in selected]
 
     passphrase = separator.join(selected)
 

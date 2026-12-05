@@ -171,8 +171,8 @@ class TestDicewarePassphrase(unittest.TestCase):
 
     def test_generate_passphrase_capitalize(self):
         """Capitalize flag should capitalize each word."""
-        pwd = generate_passphrase(word_count=3, capitalize=True)
-        for w in pwd.split("-"):
+        pwd = generate_passphrase(word_count=3, capitalize=True, separator="|")
+        for w in pwd.split("|"):
             self.assertTrue(w[0].isupper(), f"Word '{w}' should be capitalized")
 
     def test_generate_passphrase_include_number(self):
