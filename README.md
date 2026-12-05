@@ -3,6 +3,8 @@
 > Strong Password Generator for Kali Linux and modern Linux distributions.
 > Generate cryptographically secure passwords, passphrases, API keys, and more from the terminal.
 
+**Developer:** [t1haaa](https://github.com/t1haaa)
+
 ---
 
 ## Features at a Glance

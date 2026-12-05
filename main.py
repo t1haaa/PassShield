@@ -1095,6 +1095,7 @@ def version(no_color):
     configure_console(no_color=no_color)
     console.print(f"[title]PassShield[/title] [muted]v{VERSION}[/muted]")
     console.print("[muted]Secure Password Generator & Strength Analyzer[/muted]")
+    console.print("[muted]Developer:[/muted] https://github.com/t1haaa")
     console.print("[muted]Built with:[/muted] rich, zxcvbn, click, cryptography, keyring, qrcode")
 
 

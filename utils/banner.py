@@ -39,6 +39,7 @@ def print_banner(language="en", *, compact: bool = False):
     if not compact:
         console.print(f"  [warning]{SUBTAGLINE}[/warning]")
         console.print(f"  [cyan]v{VERSION}[/cyan] [muted]• Secrets Engine • Passphrases • Breach Detection[/muted]")
+        console.print("  [muted]Developer:[/muted] https://github.com/t1haaa")
     console.print("  " + "─" * 66, style="dim")
     console.print()
 
