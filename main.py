@@ -175,11 +175,16 @@ def clear_screen():
     os.system("cls" if os.name == "nt" else "clear")
 
 
+def _ask(prompt, default="", **kwargs):
+    """Prompt wrapper that uses the configured console."""
+    return Prompt.ask(prompt, default=default, console=console, **kwargs)
+
+
 def ask_yes_no(prompt, default=True):
     """Ask a yes/no question using rich."""
     default_text = "Y/n" if default else "y/N"
     full_prompt = f"{prompt} [{default_text}] "
-    choice = Prompt.ask(full_prompt, default="y" if default else "n").strip().lower()
+    choice = _ask(full_prompt, default="y" if default else "n").strip().lower()
     yes_options = {"y", "yes"}
     no_options = {"n", "no"}
     if choice in yes_options:
@@ -193,7 +198,7 @@ def ask_int(prompt, default=16, min_val=MIN_LENGTH, max_val=MAX_LENGTH):
     """Ask for integer input with range validation."""
     while True:
         try:
-            choice = Prompt.ask(prompt, default=str(default)).strip()
+            choice = _ask(prompt, default=str(default)).strip()
             val = int(choice)
             if val < min_val or val > max_val:
                 print_warning(f"Please enter a value between {min_val} and {max_val}.")
@@ -205,7 +210,7 @@ def ask_int(prompt, default=16, min_val=MIN_LENGTH, max_val=MAX_LENGTH):
 
 def ask_string(prompt, default=""):
     """Ask for string input."""
-    return Prompt.ask(prompt, default=default).strip()
+    return _ask(prompt, default=default).strip()
 
 
 def ask_master_password(prompt="Enter master password for encryption: ", confirm=True):
@@ -213,13 +218,13 @@ def ask_master_password(prompt="Enter master password for encryption: ", confirm
     Prompt for a master password interactively with hidden input.
     Never accepts it as a CLI argument to avoid shell history exposure.
     """
-    password = Prompt.ask(prompt, default="", password=True)
+    password = _ask(prompt, default="", password=True)
     if not password:
         print_error("Master password cannot be empty.")
         return ask_master_password(prompt, confirm)
 
     if confirm:
-        confirmation = Prompt.ask("Confirm master password: ", default="", password=True)
+        confirmation = _ask("Confirm master password: ", default="", password=True)
         if password != confirmation:
             print_error("Passwords do not match. Please try again.")
             return ask_master_password(prompt, confirm)
@@ -302,7 +307,7 @@ def _mask_secret(value: str, reveal: bool = False) -> str:
 
 def _ask_optional_int(prompt, default, min_val, max_val):
     """Ask for int; blank means default. Returns None on cancel."""
-    raw = Prompt.ask(f"{prompt} (or 'c' to cancel)", default=str(default)).strip()
+    raw = _ask(f"{prompt} [muted](or 'c' to cancel)[/muted]", default=str(default)).strip()
     if raw.lower() in {"c", "cancel", "back"}:
         return None
     try:
@@ -345,7 +350,7 @@ def interactive_mode(config, plain: bool = False):
             border_style="bright_cyan",
             padding=(1, 2),
         ))
-        choice = Prompt.ask("[cyan]>[/cyan] Choose an option", default="1").strip().lower()
+        choice = _ask("[cyan]>[/cyan] Choose an option", default="1").strip().lower()
         if choice in {"7", "8", "q", "exit"}:
             print_info("Goodbye!")
             return
@@ -355,7 +360,7 @@ def interactive_mode(config, plain: bool = False):
             continue
         if choice in {"5", "config"}:
             view_config(config, plain=display_plain, clear_first=not display_plain, show_banner=False)
-            Prompt.ask("[muted]Press Enter to return to menu...[/muted]", default="")
+            _ask("[muted]Press Enter to return to menu...[/muted]", default="")
             clear_screen()
             print_banner("en")
             continue
@@ -384,12 +389,12 @@ def interactive_mode(config, plain: bool = False):
                     ))
             except Exception as e:
                 print_error(str(e))
-            Prompt.ask("[bold yellow]Press Enter to continue...[/bold yellow]", default="")
+            _ask("[bold yellow]Press Enter to continue...[/bold yellow]", default="")
             continue
 
         passwords = []
         if choice in {"2", "preset"}:
-            preset = Prompt.ask("[cyan]>[/cyan] Preset (api-key/wifi/grouped, or 'c' to cancel)", default="wifi").strip().lower()
+            preset = _ask("[cyan]>[/cyan] Preset (api-key/wifi/grouped, or 'c' to cancel)", default="wifi").strip().lower()
             if preset in {"c", "cancel", "back"}:
                 continue
             if preset not in {"api-key", "wifi", "grouped"}:
@@ -537,7 +542,7 @@ def interactive_mode(config, plain: bool = False):
                     save_passwords(passwords, filename, encrypt=True, master_password=master_password)
             else:
                 print_warning("Plaintext save stores passwords unencrypted on disk.")
-                confirm_plain = Prompt.ask("[warning]Type YES to confirm plaintext save[/warning]", default="").strip()
+                confirm_plain = _ask("[warning]Type YES to confirm plaintext save[/warning]", default="").strip()
                 if confirm_plain != "YES":
                     print_info("Plaintext save cancelled.")
                 elif not _prompt_sensitive_confirm(f"Save PLAINTEXT file to '{filename}' (permissions 0o600)."):
@@ -686,7 +691,7 @@ def view_config(config, plain: bool = False, *, clear_first: bool = False, show_
     console.print(f"[muted]Example config:[/muted] {CONFIG_EXAMPLE_PATH}")
     if pause:
         console.print()
-        Prompt.ask(f"[bold yellow]{t('press_enter_back')}[/bold yellow]", default="")
+        _ask(f"[bold yellow]{t('press_enter_back')}[/bold yellow]", default="")
 
 
 # ---------------------------------------------------------------------------
