@@ -11,6 +11,8 @@ REPO_URL="https://github.com/t1haaa/PassShield.git"
 INSTALL_DIR="$HOME/.local/share/PassShield"
 BIN_DIR="$HOME/.local/bin"
 BIN_LINK="$BIN_DIR/passshield"
+# Optional supply-chain hardening: set PASSHIELD_REF to a trusted tag/commit.
+PASSHIELD_REF="${PASSHIELD_REF:-}"
 
 echo "============================================================"
 echo "  PassShield - Kali Linux Installer"
@@ -45,7 +47,14 @@ download_latest() {
 
     print_info "Downloading PassShield from GitHub..."
     mkdir -p "$(dirname "$INSTALL_DIR")"
-    git clone "$REPO_URL" "$INSTALL_DIR"
+    git clone --depth 1 "$REPO_URL" "$INSTALL_DIR"
+    if [ -n "$PASSHIELD_REF" ]; then
+        print_info "Checking out pinned ref: $PASSHIELD_REF"
+        git -C "$INSTALL_DIR" fetch --depth 1 origin "$PASSHIELD_REF"
+        git -C "$INSTALL_DIR" checkout --detach "$PASSHIELD_REF"
+    else
+        print_warning "No PASSHIELD_REF provided; installing latest default branch (trust required)."
+    fi
     print_success "Repository cloned to $INSTALL_DIR"
 }
 

@@ -51,6 +51,9 @@ def copy_to_clipboard(text: str, tool: str | None = None) -> tuple[bool, str]:
     if tool is None:
         return False, "No clipboard utility found (wl-copy, xclip, or xsel)"
 
+    if tool == "wl-copy" and not shutil.which("wl-paste"):
+        return False, "wl-paste is required for Wayland clipboard verification/auto-clear"
+
     try:
         if tool == "wl-copy":
             subprocess.run(

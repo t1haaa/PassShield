@@ -127,6 +127,10 @@ def save_passwords_secure(passwords, filename, encrypt=False, master_password=No
     """
     from datetime import datetime
 
+    # Refuse symlink targets to avoid overwriting unintended files.
+    if os.path.lexists(filename) and os.path.islink(filename):
+        return False, "Refusing to write to a symlink path"
+
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     lines = []
     lines.append("=" * 60)

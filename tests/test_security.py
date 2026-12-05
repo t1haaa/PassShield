@@ -315,11 +315,13 @@ class TestClipboardUtilities(unittest.TestCase):
         tool = _find_clipboard_tool()
         self.assertTrue(tool is None or isinstance(tool, str))
 
+    @patch("utils.clipboard.shutil.which")
     @patch("utils.clipboard._find_clipboard_tool")
     @patch("utils.clipboard.subprocess.run")
-    def test_copy_to_clipboard_wl_copy(self, mock_run, mock_find):
-        """wl-copy should be called correctly."""
+    def test_copy_to_clipboard_wl_copy(self, mock_run, mock_find, mock_which):
+        """wl-copy should be called correctly when wl-paste is available."""
         mock_find.return_value = "wl-copy"
+        mock_which.side_effect = lambda name: "/usr/bin/" + name if name in ("wl-copy", "wl-paste") else None
         mock_run.return_value = MagicMock(returncode=0)
         success, msg = copy_to_clipboard("testpass123", "wl-copy")
         self.assertTrue(success)

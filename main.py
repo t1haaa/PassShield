@@ -56,6 +56,59 @@ USER_CONFIG_DIR = os.path.join(XDG_CONFIG_HOME, "passshield")
 USER_CONFIG_PATH = os.path.join(USER_CONFIG_DIR, "config.yaml")
 
 
+def _validated_config(config: dict) -> dict:
+    """Validate config types/ranges; fall back to safe defaults on invalid values."""
+    defaults = {
+        "default_length": 16,
+        "min_length": MIN_LENGTH,
+        "max_length": MAX_LENGTH,
+        "default_count": 1,
+        "use_uppercase": True,
+        "use_lowercase": True,
+        "use_digits": True,
+        "use_symbols": True,
+        "exclude_ambiguous": False,
+        "language": "en",
+        "show_strength": True,
+        "show_qrcode": False,
+        "save_to_file": False,
+        "encrypt_saved_file": True,
+        "default_filename": "passwords.txt",
+    }
+    out = defaults.copy()
+    if isinstance(config, dict):
+        for k in defaults:
+            if k in config:
+                out[k] = config[k]
+
+    for key in ("default_length", "min_length", "max_length", "default_count"):
+        if not isinstance(out[key], int) or isinstance(out[key], bool):
+            out[key] = defaults[key]
+    if not (MIN_LENGTH <= out["min_length"] <= MAX_LENGTH):
+        out["min_length"] = defaults["min_length"]
+    if not (MIN_LENGTH <= out["max_length"] <= MAX_LENGTH):
+        out["max_length"] = defaults["max_length"]
+    if out["min_length"] > out["max_length"]:
+        out["min_length"], out["max_length"] = defaults["min_length"], defaults["max_length"]
+    if not (out["min_length"] <= out["default_length"] <= out["max_length"]):
+        out["default_length"] = 16
+    if not (1 <= out["default_count"] <= 1000):
+        out["default_count"] = defaults["default_count"]
+
+    for key in ("use_uppercase", "use_lowercase", "use_digits", "use_symbols", "exclude_ambiguous", "show_strength", "show_qrcode", "save_to_file", "encrypt_saved_file"):
+        if not isinstance(out[key], bool):
+            out[key] = defaults[key]
+
+    if not isinstance(out["language"], str) or not out["language"]:
+        out["language"] = "en"
+    if not isinstance(out["default_filename"], str) or not out["default_filename"] or "\x00" in out["default_filename"]:
+        out["default_filename"] = defaults["default_filename"]
+    if len(out["default_filename"]) > 255:
+        out["default_filename"] = defaults["default_filename"]
+
+    return out
+
+
 def load_config():
     """
     Load configuration. User-local config overrides tracked example defaults.
@@ -83,8 +136,9 @@ def load_config():
     try:
         with open(CONFIG_EXAMPLE_PATH, "r", encoding="utf-8") as f:
             example = yaml.safe_load(f) or {}
-            config.update(example)
-    except FileNotFoundError:
+            if isinstance(example, dict):
+                config.update(example)
+    except (FileNotFoundError, yaml.YAMLError, OSError):
         pass
 
     # Load user-local config (overrides example, never tracked in git)
@@ -92,11 +146,12 @@ def load_config():
         os.makedirs(USER_CONFIG_DIR, exist_ok=True)
         with open(USER_CONFIG_PATH, "r", encoding="utf-8") as f:
             user_cfg = yaml.safe_load(f) or {}
-            config.update(user_cfg)
-    except FileNotFoundError:
+            if isinstance(user_cfg, dict):
+                config.update(user_cfg)
+    except (FileNotFoundError, yaml.YAMLError, OSError):
         pass
 
-    return config
+    return _validated_config(config)
 
 
 def save_user_config(config):
@@ -701,14 +756,22 @@ def update_command():
     import subprocess
 
     print_info("Checking for updates from GitHub...")
+    ref = os.environ.get("PASSHIELD_UPDATE_REF", "").strip()
     try:
-        result = subprocess.run(
-            ["git", "pull", "--ff-only", "origin", "main"],
-            cwd=APP_DIR,
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
+        if ref:
+            fetch = subprocess.run(["git", "fetch", "--depth", "1", "origin", ref], cwd=APP_DIR, capture_output=True, text=True, timeout=60)
+            if fetch.returncode != 0:
+                print_error(f"Update failed: {fetch.stderr.strip() or fetch.stdout.strip()}")
+                return
+            result = subprocess.run(["git", "checkout", "--detach", ref], cwd=APP_DIR, capture_output=True, text=True, timeout=60)
+        else:
+            result = subprocess.run(
+                ["git", "pull", "--ff-only", "origin", "main"],
+                cwd=APP_DIR,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
         if result.returncode != 0:
             print_error(f"Update failed: {result.stderr.strip() or result.stdout.strip()}")
             return

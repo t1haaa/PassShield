@@ -54,6 +54,9 @@ def generate_qr_code_png(password: str, filename: str = "password_qr.png") -> tu
         (bool, str): (success, filename_or_error_message)
     """
     try:
+        if os.path.lexists(filename) and os.path.islink(filename):
+            return False, "Refusing to write to a symlink path"
+
         qr = qrcode.QRCode(
             version=1,
             error_correction=qrcode.constants.ERROR_CORRECT_L,
