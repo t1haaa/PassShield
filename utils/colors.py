@@ -17,10 +17,11 @@ from rich.theme import Theme
 custom_theme = Theme({
     "primary": "bold cyan",
     "accent": "bold bright_cyan",
+    "accent2": "bold magenta",
     "success": "bold green",
     "error": "bold red",
     "warning": "bold yellow",
-    "info": "bold cyan",
+    "info": "bold bright_blue",
     "muted": "dim",
     "heading": "bold bright_white",
     "title": "bold cyan",
@@ -29,8 +30,10 @@ custom_theme = Theme({
     "strong": "bold green",
     "medium": "bold yellow",
     "weak": "bold red",
-    "key": "cyan",
+    "key": "bright_cyan",
     "value": "bright_white",
+    "label": "bold magenta",
+    "tip": "bright_green",
 })
 
 # Respect NO_COLOR by default (https://no-color.org/)

@@ -329,20 +329,20 @@ def interactive_mode(config, plain: bool = False):
         no_color_label = "on" if (console.no_color) else "off"
         console.print(Panel.fit(
             "[title]PassShield[/title] [muted]interactive menu[/muted]\n"
-            "[muted]Mode:[/muted] " + mode_label + "  [muted]|[/muted]  "
-            "[muted]Passwords:[/muted] visible  [muted]|[/muted]  "
-            "[muted]No-color:[/muted] " + no_color_label + "\n\n"
-            "[primary]Generate[/primary]\n"
-            "  1) Custom password\n"
-            "  2) Preset (api-key / wifi / grouped)\n"
-            "  3) Passphrase (Diceware)\n\n"
-            "[primary]Tools[/primary]\n"
-            "  4) Decrypt file\n"
-            "  5) View config\n\n"
-            "[primary]Settings[/primary]\n"
-            "  6) Toggle display mode (rich/plain)\n"
-            "  7) Exit",
-            border_style="cyan",
+            "[muted]Mode:[/muted] [accent]" + mode_label + "[/accent]  [muted]|[/muted]  "
+            "[muted]Passwords:[/muted] [success]visible[/success]  [muted]|[/muted]  "
+            "[muted]No-color:[/muted] [warning]" + no_color_label + "[/warning]\n\n"
+            "[bold green]Generate[/bold green]\n"
+            "  [cyan]1)[/cyan] Custom password\n"
+            "  [cyan]2)[/cyan] Preset [muted](api-key / wifi / grouped)[/muted]\n"
+            "  [cyan]3)[/cyan] Passphrase [muted](Diceware)[/muted]\n\n"
+            "[bold bright_blue]Tools[/bold bright_blue]\n"
+            "  [bright_blue]4)[/bright_blue] Decrypt file\n"
+            "  [bright_blue]5)[/bright_blue] View config\n\n"
+            "[bold magenta]Settings[/bold magenta]\n"
+            "  [magenta]6)[/magenta] Toggle display mode [muted](rich/plain)[/muted]\n"
+            "  [magenta]7)[/magenta] Exit",
+            border_style="bright_cyan",
             padding=(1, 2),
         ))
         choice = Prompt.ask("[cyan]>[/cyan] Choose an option", default="1").strip().lower()
@@ -612,7 +612,7 @@ def display_password_rich(
     console.print(Panel.fit(
         panel_content,
         title=title,
-        border_style="cyan",
+        border_style="bright_cyan",
         padding=(0, 2),
     ))
 
@@ -675,13 +675,13 @@ def view_config(config, plain: bool = False, *, clear_first: bool = False, show_
     if show_banner:
         print_banner("en")
 
-    table = Table(title="[title]Configuration[/title]", show_header=True, header_style="bold cyan", box=None, pad_edge=False)
+    table = Table(title="[title]Configuration[/title]", show_header=True, header_style="bold magenta", box=None, pad_edge=False)
     table.add_column("Setting", style="key")
     table.add_column("Value", style="value")
     for k, v in rows:
         table.add_row(k, str(v))
 
-    console.print(Panel.fit(table, border_style="cyan", padding=(0, 1)))
+    console.print(Panel.fit(table, border_style="bright_blue", padding=(0, 1)))
     console.print(f"[muted]User config:[/muted] {USER_CONFIG_PATH}")
     console.print(f"[muted]Example config:[/muted] {CONFIG_EXAMPLE_PATH}")
     if pause:
