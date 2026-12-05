@@ -175,9 +175,30 @@ def clear_screen():
     os.system("cls" if os.name == "nt" else "clear")
 
 
+def _style_prompt(prompt: str) -> str:
+    """Add default color styling to prompt labels."""
+    marker = "[cyan]>[/cyan] "
+    if prompt.startswith(marker):
+        rest = prompt[len(marker):]
+        # don't double-style if already styled
+        if rest.startswith("["):
+            return prompt
+        hint_markup = " [muted](or 'c' to cancel)[/muted]"
+        hint_plain = " (or 'c' to cancel)"
+        suffix = ""
+        if rest.endswith(hint_markup):
+            rest = rest[: -len(hint_markup)]
+            suffix = hint_markup
+        elif rest.endswith(hint_plain):
+            rest = rest[: -len(hint_plain)]
+            suffix = " [muted](or 'c' to cancel)[/muted]"
+        return marker + f"[bright_cyan]{rest}[/bright_cyan]" + suffix
+    return prompt
+
+
 def _ask(prompt, default="", **kwargs):
     """Prompt wrapper that uses the configured console."""
-    return Prompt.ask(prompt, default=default, console=console, **kwargs)
+    return Prompt.ask(_style_prompt(prompt), default=default, console=console, **kwargs)
 
 
 def ask_yes_no(prompt, default=True):
@@ -294,7 +315,7 @@ def _generate_with_preset(preset_name: str, **overrides) -> str:
 def _prompt_sensitive_confirm(action: str) -> bool:
     """Ask for explicit confirmation before sensitive actions."""
     console.print(f"[warning]Sensitive action:[/warning] {action}")
-    return ask_yes_no("Proceed?", default=False)
+    return ask_yes_no("[cyan]>[/cyan] Proceed?", default=False)
 
 
 def _mask_secret(value: str, reveal: bool = False) -> str:
@@ -307,7 +328,7 @@ def _mask_secret(value: str, reveal: bool = False) -> str:
 
 def _ask_optional_int(prompt, default, min_val, max_val):
     """Ask for int; blank means default. Returns None on cancel."""
-    raw = _ask(f"{prompt} [muted](or 'c' to cancel)[/muted]", default=str(default)).strip()
+    raw = _ask(f"{prompt} (or 'c' to cancel)", default=str(default)).strip()
     if raw.lower() in {"c", "cancel", "back"}:
         return None
     try:
