@@ -18,7 +18,6 @@ Main entry point using libraries:
 import sys
 import os
 import yaml
-from dotenv import load_dotenv
 
 # Add current directory to path for internal imports
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -28,7 +27,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 from rich.prompt import Prompt, Confirm
-from rich.progress import Progress
+
 from rich.text import Text
 from rich.align import Align
 
@@ -48,7 +47,7 @@ from core.generator import (
     MAX_LENGTH,
 )
 from core.strength import check_strength, format_feedback, calculate_entropy
-from core.storage import save_to_keyring, get_from_keyring, check_pwned
+from core.storage import check_pwned
 from core.translations import get_text, get_language_name, TRANSLATIONS
 
 
@@ -349,11 +348,6 @@ def interactive_mode(config):
 
         save_passwords(passwords, filename, encrypt=encrypt, master_password=master_password)
 
-        for i, pwd in enumerate(passwords, 1):
-            ok, err = save_to_keyring("PassShield", f"password_{i}", pwd)
-            if not ok and err:
-                print_warning(f"Keyring save skipped: {err}")
-
     console.print()
     print_info(t("tip"))
     console.print()
@@ -465,7 +459,7 @@ def view_config(config):
 # ---------------------------------------------------------------------------
 @click.group()
 def cli():
-    """PassShield - Generate secure, unbreakable passwords."""
+    """PassShield - Generate secure passwords."""
     pass
 
 
@@ -543,32 +537,16 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
             sys.exit(1)
 
         try:
-            if not raw:
-                with Progress() as progress:
-                    task = progress.add_task("[cyan]Generating passwords...", total=count)
-                    passwords = generate_multiple(
-                        count=count,
-                        length=pwd_length,
-                        use_upper=use_upper,
-                        use_lower=use_lower,
-                        use_digits=use_digits,
-                        use_symbols=use_symbols,
-                        exclude_ambiguous=ambiguous,
-                        ensure_all_types=True,
-                    )
-                    for _ in passwords:
-                        progress.advance(task)
-            else:
-                passwords = generate_multiple(
-                    count=count,
-                    length=pwd_length,
-                    use_upper=use_upper,
-                    use_lower=use_lower,
-                    use_digits=use_digits,
-                    use_symbols=use_symbols,
-                    exclude_ambiguous=ambiguous,
-                    ensure_all_types=True,
-                )
+            passwords = generate_multiple(
+                count=count,
+                length=pwd_length,
+                use_upper=use_upper,
+                use_lower=use_lower,
+                use_digits=use_digits,
+                use_symbols=use_symbols,
+                exclude_ambiguous=ambiguous,
+                ensure_all_types=True,
+            )
         except ValueError as e:
             print_error(str(e))
             sys.exit(1)
@@ -611,11 +589,6 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
         if encrypt:
             master_password = ask_master_password()
         save_passwords(passwords, output, encrypt=encrypt, master_password=master_password)
-
-        for i, pwd in enumerate(passwords, 1):
-            ok, err = save_to_keyring("PassShield", f"password_{i}", pwd)
-            if not ok and err:
-                print_warning(f"Keyring save skipped: {err}")
 
 
 @cli.command()

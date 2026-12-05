@@ -241,7 +241,7 @@ Example output:
 ```
 STRENGTH
 â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
-â”‚ Level      â”‚ Very Strong (Practically Unbreakable) â”‚
+â”‚ Level      â”‚ Very Strong â”‚
 â”‚ Score      â”‚ 4/4                                   â”‚
 â”‚ Entropy    â”‚ 104.8 bits                            â”‚
 â”‚ Crack Time â”‚ centuries                             â”‚
@@ -298,7 +298,8 @@ MIT License. See `LICENSE` file for details.
 
 ---
 
-**PassShield v2.1.0** â€” Generate passwords that are practically unbreakable.  
+**PassShield v2.1.0** â€” Generate strong passwords with clear security feedback.  
 Built for Kali Linux and modern Linux distributions.
+
 
 

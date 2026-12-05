@@ -1,13 +1,12 @@
 """
 Banner module using rich library.
-Displays PassShield ASCII art with no external dependencies beyond rich.
+Displays PassShield banner.
 """
 
-from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 from rich.align import Align
-from utils.colors import console, print_header, print_success, print_error, print_info, print_warning
+from utils.colors import console
 
 
 def get_banner(language="en"):
@@ -20,47 +19,16 @@ def get_banner(language="en"):
     Returns:
         rich.panel.Panel: Rendered banner panel.
     """
-    subtitle = "PassShield"
-    desc = "Strong Password Generator - For Kali Linux"
-
-    ascii_art = """
-╔═══════════════════════════════════════════════════════════════════════════════╗
-║  ███╗   ███╗ █████╗  ██████╗███████╗██████╗  █████╗ ███╗   ██╗██╗   ██╗      ║
-║  ████╗ ████║██╔══██╗██╔════╝██╔════╝██╔══██╗██╔══██╗████╗  ██║╚██╗ ██╔╝      ║
-║  ██╔████╔██║███████║██║     █████╗  ██████╔╝███████║██╔██╗ ██║ ╚████╔╝       ║
-║  ██║╚██╔╝██║██╔══██║██║     ██╔══╝  ██╔══██╗██╔══██║██║╚██╗██║  ╚██╔╝        ║
-║  ██║ ╚═╝ ██║██║  ██║╚██████╗███████╗██║  ██║██║  ██║██║ ╚████║   ██║         ║
-║  ╚═╝     ╚═╝╚═╝  ╚═════╝╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═══╝   ╚═╝         ║
-║                                                                              ║
-║  ╔═══════════════════════════════════════════════╗                            ║
-║  ║         ██████╗ ██╗   ██╗███╗   ███╗██████╗  ║                            ║
-║  ║        ██╔════╝ ██║   ██║████╗ ████║██╔══██╗ ║                            ║
-║  ║        ██║  ███╗██║   ██║██╔████╔██║██████╔╝ ║                            ║
-║  ║        ██║   ██║██║   ██║██║╚██╔╝██║██╔══██╗ ║                            ║
-║  ║        ╚██████╔╝╚██████╔╝██║ ╚═╝ ██║██████╔╝ ║                            ║
-║  ║         ╚═════╝  ╚═════╝ ╚═╝     ╚═╝╚═════╝  ║                            ║
-║  ╚═════════════════════════════════════════════╝                            ║
-║                                                                              ║
-║                         ███╗   ███╗██╗███╗   ██╗███████╗████████╗            ║
-║                         ████╗ ████║██║████╗  ██║██╔════╝╚══██╔══╝            ║
-║                         ██╔████╔██║██║██╔██╗ ██║█████╗     ██║               ║
-║                         ██║╚██╔╝██║██║██║╚██╗██║██╔══╝     ██║               ║
-║                         ██║ ╚═╝ ██║██║██║ ╚████║███████╗   ██║               ║
-║                         ╚═╝     ╚═╝╚═╝╚═╝  ╚═════╝╚══════╝   ╚═╝               ║
-╚═══════════════════════════════════════════════════════════════════════════════╝
-"""
-
     text = Text()
-    text.append(ascii_art, style="cyan bold")
-    text.append(f"\n{subtitle}\n", style="magenta bold")
-    text.append(f"{desc}\n", style="green")
+    text.append("PassShield\n", style="cyan bold")
+    text.append("Strong Password Generator for Kali Linux\n", style="green")
+    text.append("Secure passwords • passphrases • presets", style="magenta")
 
-    panel = Panel(
+    return Panel(
         Align.center(text),
         border_style="cyan",
         padding=(1, 2),
     )
-    return panel
 
 
 def print_banner(language="en"):

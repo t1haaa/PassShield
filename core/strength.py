@@ -89,7 +89,7 @@ def check_strength(password: str) -> dict:
     entropy_bits = calculate_entropy(password)
 
     if score >= 4:
-        level = "Very Strong (Practically Unbreakable)"
+        level = "Very Strong"
         color = "green"
     elif score >= 3:
         level = "Strong"
