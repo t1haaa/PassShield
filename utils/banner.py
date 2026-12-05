@@ -15,20 +15,6 @@ PASSHIELD_ASCII = r"""
   ╚═╝     ╚═╝  ╚═╝╚══════╝╚══════╝      ╚══════╝╚═╝  ╚═╝╚═╝╚══════╝╚══════╝╚═════╝
 """.strip("\n")
 
-SHIELD_ASCII = r"""
-                      ___________
-                   .-'  .-----.  '-.
-                 .'    | .---. |    '.
-                /      | |   | |      \
-               |       | '---' |       |
-               |       |  ___  |       |
-               |       |_/   \_|       |
-                \        / \        /
-                 '.     /   \     .'
-                   '-. /_____\ .-'
-                      '-------'
-""".strip("\n")
-
 
 def get_banner(language="en"):
     """
@@ -43,10 +29,6 @@ def print_banner(language="en"):
     for i, line in enumerate(PASSHIELD_ASCII.split("\n")):
         color = colors[i % len(colors)]
         console.print(line, style=f"bold {color}")
-
-    console.print()
-    for line in SHIELD_ASCII.split("\n"):
-        console.print(line, style="bold green")
 
     console.print()
     console.print("  PassShield (Python CLI)", style="bold white")
