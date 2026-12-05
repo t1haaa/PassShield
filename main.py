@@ -692,6 +692,64 @@ def view_config(config, plain: bool = False, *, clear_first: bool = False, show_
 # ---------------------------------------------------------------------------
 # Click CLI group
 # ---------------------------------------------------------------------------
+def _run_update_sync(*, auto: bool = False):
+    """Sync local git checkout with remote. Returns 'updated', True (up-to-date), or False."""
+    import subprocess
+    ref = os.environ.get("PASSHIELD_UPDATE_REF", "").strip()
+    try:
+        if ref:
+            fetch = subprocess.run(["git", "fetch", "--depth", "1", "origin", ref], cwd=APP_DIR, capture_output=True, text=True, timeout=60)
+            if fetch.returncode != 0:
+                msg = fetch.stderr.strip() or fetch.stdout.strip()
+                (print_warning if auto else print_error)(f"Update failed: {msg}")
+                return False
+            result = subprocess.run(["git", "checkout", "--detach", "FETCH_HEAD"], cwd=APP_DIR, capture_output=True, text=True, timeout=60)
+        else:
+            fetch = subprocess.run(["git", "fetch", "origin", "main"], cwd=APP_DIR, capture_output=True, text=True, timeout=60)
+            if fetch.returncode != 0:
+                msg = fetch.stderr.strip() or fetch.stdout.strip()
+                (print_warning if auto else print_error)(f"Update failed: {msg}")
+                return False
+
+            local = subprocess.run(["git", "rev-parse", "HEAD"], cwd=APP_DIR, capture_output=True, text=True, timeout=10)
+            remote = subprocess.run(["git", "rev-parse", "origin/main"], cwd=APP_DIR, capture_output=True, text=True, timeout=10)
+            if local.returncode == 0 and remote.returncode == 0 and local.stdout.strip() == remote.stdout.strip():
+                if not auto:
+                    print_success("You are already on the latest version.")
+                return True
+
+            # Prefer ff-only; if diverged (common on self-installed clones), force-sync to origin/main.
+            result = subprocess.run(["git", "pull", "--ff-only", "origin", "main"], cwd=APP_DIR, capture_output=True, text=True, timeout=60)
+            if result.returncode != 0:
+                result = subprocess.run(["git", "reset", "--hard", "origin/main"], cwd=APP_DIR, capture_output=True, text=True, timeout=60)
+
+        if result.returncode != 0:
+            msg = result.stderr.strip() or result.stdout.strip()
+            (print_warning if auto else print_error)(f"Update failed: {msg}")
+            return False
+
+        # Reinstall dependencies automatically if a venv exists
+        venv_python = os.path.join(APP_DIR, "venv", "bin", "python")
+        if os.name == "nt":
+            venv_python_win = os.path.join(APP_DIR, "venv", "Scripts", "python.exe")
+            if os.path.exists(venv_python_win):
+                venv_python = venv_python_win
+        req_file = os.path.join(APP_DIR, "requirements.txt")
+        if os.path.exists(venv_python) and os.path.exists(req_file):
+            subprocess.run([venv_python, "-m", "pip", "install", "-r", req_file, "-q"], cwd=APP_DIR, capture_output=True, text=True, timeout=300)
+
+        if auto:
+            print_success("Update applied. Please run the command again.")
+        else:
+            print_success("Code updated successfully.")
+        return "updated"
+    except Exception as e:
+        if auto:
+            return False
+        print_error(f"Update failed: {e}")
+        return False
+
+
 def _auto_update_on_startup():
     """Check for updates on startup and apply them automatically when available."""
     # Keep raw/script output clean
@@ -708,64 +766,11 @@ def _auto_update_on_startup():
     if not os.path.isdir(os.path.join(APP_DIR, ".git")):
         return
 
-    import subprocess
-    ref = os.environ.get("PASSHIELD_UPDATE_REF", "").strip() or "main"
     try:
-        fetch = subprocess.run(
-            ["git", "fetch", "--depth", "1", "origin", ref],
-            cwd=APP_DIR,
-            capture_output=True,
-            text=True,
-            timeout=20,
-        )
-        if fetch.returncode != 0:
-            return
-
-        # Determine if update is available
-        local = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=APP_DIR, capture_output=True, text=True, timeout=10,
-        )
-        remote_ref = ref if os.environ.get("PASSHIELD_UPDATE_REF", "").strip() else "origin/main"
-        remote = subprocess.run(
-            ["git", "rev-parse", remote_ref],
-            cwd=APP_DIR, capture_output=True, text=True, timeout=10,
-        )
-        if local.returncode != 0 or remote.returncode != 0:
-            return
-        if local.stdout.strip() == remote.stdout.strip():
-            return
-
-        print_info("Update available. Applying update automatically...")
-        if os.environ.get("PASSHIELD_UPDATE_REF", "").strip():
-            result = subprocess.run(
-                ["git", "checkout", "--detach", ref],
-                cwd=APP_DIR, capture_output=True, text=True, timeout=60,
-            )
-        else:
-            result = subprocess.run(
-                ["git", "pull", "--ff-only", "origin", "main"],
-                cwd=APP_DIR, capture_output=True, text=True, timeout=60,
-            )
-        if result.returncode != 0:
-            print_warning(f"Auto-update failed: {result.stderr.strip() or result.stdout.strip()}")
-            return
-
-        # Reinstall dependencies automatically if a venv exists
-        venv_python = os.path.join(APP_DIR, "venv", "bin", "python")
-        if os.name == "nt":
-            venv_python_win = os.path.join(APP_DIR, "venv", "Scripts", "python.exe")
-            if os.path.exists(venv_python_win):
-                venv_python = venv_python_win
-        req_file = os.path.join(APP_DIR, "requirements.txt")
-        if os.path.exists(venv_python) and os.path.exists(req_file):
-            subprocess.run(
-                [venv_python, "-m", "pip", "install", "-r", req_file, "-q"],
-                cwd=APP_DIR, capture_output=True, text=True, timeout=300,
-            )
-
-        print_success("Update applied. Please run the command again.")
-        sys.exit(0)
+        print_info("Checking for updates...")
+        status = _run_update_sync(auto=True)
+        if status == "updated":
+            sys.exit(0)
     except Exception:
         # Never break tool startup because of update check
         return
@@ -1138,67 +1143,8 @@ def decrypt(file, no_color, plain):
 def update_command(no_color):
     """Check for and apply updates from GitHub."""
     configure_console(no_color=no_color)
-    import subprocess
-
     print_info("Checking for updates from GitHub...")
-    ref = os.environ.get("PASSHIELD_UPDATE_REF", "").strip()
-    try:
-        if ref:
-            fetch = subprocess.run(["git", "fetch", "--depth", "1", "origin", ref], cwd=APP_DIR, capture_output=True, text=True, timeout=60)
-            if fetch.returncode != 0:
-                print_error(f"Update failed: {fetch.stderr.strip() or fetch.stdout.strip()}")
-                return
-            result = subprocess.run(["git", "checkout", "--detach", ref], cwd=APP_DIR, capture_output=True, text=True, timeout=60)
-        else:
-            result = subprocess.run(
-                ["git", "pull", "--ff-only", "origin", "main"],
-                cwd=APP_DIR,
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
-        if result.returncode != 0:
-            print_error(f"Update failed: {result.stderr.strip() or result.stdout.strip()}")
-            return
-
-        output = (result.stdout or "").strip()
-        if "Already up to date" in output:
-            print_success("You are already on the latest version.")
-            return
-
-        print_success("Code updated successfully.")
-        print_info(output)
-
-        # Reinstall dependencies automatically if a venv exists
-        venv_python = os.path.join(APP_DIR, "venv", "bin", "python")
-        if os.name == "nt":
-            venv_python_win = os.path.join(APP_DIR, "venv", "Scripts", "python.exe")
-            if os.path.exists(venv_python_win):
-                venv_python = venv_python_win
-
-        req_file = os.path.join(APP_DIR, "requirements.txt")
-        if os.path.exists(venv_python) and os.path.exists(req_file):
-            print_info("Installing/updating dependencies...")
-            dep = subprocess.run(
-                [venv_python, "-m", "pip", "install", "-r", req_file, "-q"],
-                cwd=APP_DIR,
-                capture_output=True,
-                text=True,
-                timeout=300,
-            )
-            if dep.returncode == 0:
-                print_success("Dependencies are up to date.")
-            else:
-                print_warning(f"Dependency update failed: {dep.stderr.strip() or dep.stdout.strip()}")
-                print_info(f"Run manually: {venv_python} -m pip install -r requirements.txt")
-        else:
-            print_info("No local venv detected; skipping dependency install.")
-
-        print_success("Update complete. Please restart PassShield.")
-    except FileNotFoundError:
-        print_error("Git is not installed or not in PATH.")
-    except subprocess.TimeoutExpired:
-        print_error("Update timed out.")
+    _run_update_sync(auto=False)
 
 
 def main():
