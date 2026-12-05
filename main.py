@@ -195,12 +195,9 @@ def ask_int(prompt, default=16, min_val=MIN_LENGTH, max_val=MAX_LENGTH):
         try:
             choice = Prompt.ask(prompt, default=str(default)).strip()
             val = int(choice)
-            if val < min_val:
-                print_warning(f"Minimum value is {min_val}. Using {min_val}.")
-                return min_val
-            if val > max_val:
-                print_warning(f"Maximum value is {max_val}. Using {max_val}.")
-                return max_val
+            if val < min_val or val > max_val:
+                print_warning(f"Please enter a value between {min_val} and {max_val}.")
+                continue
             return val
         except ValueError:
             print_error("Invalid number, please try again.")
@@ -376,20 +373,22 @@ def interactive_mode(config):
 
     if passwords:
         copy_it = ask_yes_no(
-            "[cyan]>[/cyan] Copy password to clipboard?",
+            "[cyan]>[/cyan] Copy a password to clipboard?",
             default=False,
         )
         if copy_it:
-            if len(passwords) != 1:
-                print_warning("Multiple passwords generated; copying the first one.")
+            idx = 1
+            if len(passwords) > 1:
+                idx = ask_int("[cyan]>[/cyan] Which password number to copy?", default=1, min_val=1, max_val=len(passwords))
             tool = _find_clipboard_tool()
             if tool:
-                ok, msg = copy_to_clipboard(passwords[0], tool)
+                selected = passwords[idx - 1]
+                ok, msg = copy_to_clipboard(selected, tool)
                 if ok:
-                    print_success(f"Copied to clipboard ({tool})")
+                    print_success(f"Copied password #{idx} to clipboard ({tool})")
                     clear_after = ask_int("[cyan]>[/cyan] Auto-clear clipboard after seconds (0 to disable)", default=30, min_val=0, max_val=3600)
                     if clear_after > 0:
-                        scheduled = schedule_clear_clipboard_detached(passwords[0], clear_after, tool)
+                        scheduled = schedule_clear_clipboard_detached(selected, clear_after, tool)
                         if scheduled:
                             print_info(f"Clipboard will auto-clear in {clear_after}s if unchanged")
                         else:
@@ -436,6 +435,7 @@ def display_password_rich(
     show_strength=True,
     show_qrcode=False,
     check_pwned_flag=False,
+    plain=False,
 ):
     """Display password with rich interface."""
     t = lambda key: get_text(key, "en")
@@ -445,6 +445,25 @@ def display_password_rich(
     if check_pwned_flag:
         print_info("Checking password against breach databases (k-Anonymity)...")
         pwned_result = check_pwned(password)
+
+    if plain:
+        console.print(f"Password #{index}: {password}")
+        if pwned_result and pwned_result.get("checked"):
+            if pwned_result.get("found"):
+                console.print(f"Breach alert: seen {pwned_result.get('count', 0)} times in data breaches!")
+            else:
+                console.print("Breach check: not found in known data breaches")
+        if show_strength:
+            result = check_strength(password)
+            console.print(f"Strength: {result['level']} ({result['score']}/{result['max_score']})")
+            console.print(f"Entropy: {result.get('entropy_bits', 0):.1f} bits")
+            if result.get("crack_time"):
+                console.print(f"Crack time: {result['crack_time']}")
+        if show_qrcode:
+            console.print("QR:")
+            console.print(generate_qr_ascii(password))
+        console.print()
+        return
 
     # Password panel
     panel_content = f"[password]{password}[/password]"
@@ -499,15 +518,24 @@ def view_config(config):
     table.add_column("Setting", style="cyan")
     table.add_column("Value", style="magenta")
 
-    table.add_row(t("config_length"), str(config.get("default_length", 16)))
-    table.add_row(t("config_language"), config.get("language", "en"))
-    table.add_row(t("config_save"), str(config.get("save_to_file", False)))
-    table.add_row(t("config_encrypt"), str(config.get("encrypt_saved_file", True)))
-    table.add_row(t("config_qr"), str(config.get("show_qrcode", False)))
+    table.add_row("Default length", str(config.get("default_length", 16)))
+    table.add_row("Default count", str(config.get("default_count", 1)))
+    table.add_row("Uppercase", str(config.get("use_uppercase", True)))
+    table.add_row("Lowercase", str(config.get("use_lowercase", True)))
+    table.add_row("Digits", str(config.get("use_digits", True)))
+    table.add_row("Symbols", str(config.get("use_symbols", True)))
+    table.add_row("Exclude ambiguous", str(config.get("exclude_ambiguous", False)))
+    table.add_row("Show strength", str(config.get("show_strength", True)))
+    table.add_row("Show QR", str(config.get("show_qrcode", False)))
+    table.add_row("Save to file", str(config.get("save_to_file", False)))
+    table.add_row("Encrypt saved file", str(config.get("encrypt_saved_file", True)))
+    table.add_row("Default filename", str(config.get("default_filename", "passwords.txt")))
+    table.add_row("Language", str(config.get("language", "en")))
 
     console.print(table)
     console.print()
-    print_info(t("config_stored_at").format(path=USER_CONFIG_PATH))
+    print_info(f"User config: {USER_CONFIG_PATH}")
+    print_info(f"Example config: {CONFIG_EXAMPLE_PATH}")
     console.print()
     Prompt.ask(f"[bold yellow]{t('press_enter_back')}[/bold yellow]")
 
@@ -515,7 +543,7 @@ def view_config(config):
 # ---------------------------------------------------------------------------
 # Click CLI group
 # ---------------------------------------------------------------------------
-@click.group()
+@click.group(epilog="Examples:\n  passshield generate -l 20 -c 3\n  passshield generate --preset wifi --raw\n  passshield generate --passphrase --words 6\n  passshield generate --plain --no-color -l 16")
 def cli():
     """PassShield - Generate secure passwords."""
     pass
@@ -551,15 +579,21 @@ def cli():
 @click.option("--capitalize", is_flag=True, help="Capitalize passphrase words")
 @click.option("--include-number", is_flag=True, help="Append a random digit to passphrase")
 @click.option("--check-pwned", is_flag=True, help="Check password against breach databases (k-Anonymity)")
+@click.option("--plain", is_flag=True, help="Plain output (no panels/tables/colors)")
+@click.option("--no-color", is_flag=True, help="Disable colored output")
 def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
              ambiguous, output, encrypt, qr, qr_save, no_strength,
              raw, copy, clear_after, preset, passphrase, words, separator,
-             capitalize, include_number, check_pwned):
+             capitalize, include_number, check_pwned, plain, no_color):
     """Create secure passwords."""
     config = load_config()
     t = lambda key: get_text(key, "en")
 
-    if not raw:
+    if no_color or os.environ.get("NO_COLOR"):
+        console.no_color = True
+        console._color_system = None
+
+    if not raw and not plain:
         print_banner("en")
 
     if clear_after < 0:
@@ -576,6 +610,10 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
 
     if encrypt and not output:
         print_error("--encrypt requires --output.")
+        sys.exit(1)
+
+    if copy and count != 1:
+        print_error("--copy supports a single password only. Use --count 1.")
         sys.exit(1)
 
     if raw:
@@ -672,6 +710,7 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
             show_strength=not no_strength and config.get("show_strength", True),
             show_qrcode=qr or bool(qr_save) or config.get("show_qrcode", False),
             check_pwned_flag=check_pwned,
+            plain=plain,
         )
         if qr_save:
             save_path = qr_save
@@ -748,6 +787,29 @@ def version():
     """Show version information."""
     console.print("[bold]PassShield v2.1.0[/bold]")
     console.print("Built with rich, zxcvbn, click, cryptography, keyring, qrcode")
+
+
+@cli.command()
+@click.argument("file", type=click.Path(exists=True))
+def decrypt(file):
+    """Decrypt a PassShield-encrypted password file."""
+    from core.storage import decrypt_data
+
+    try:
+        with open(file, "rb") as f:
+            data = f.read()
+    except Exception as e:
+        print_error(f"Could not read file: {e}")
+        sys.exit(1)
+
+    master_password = ask_master_password("Enter master password for decryption: ", confirm=False)
+    try:
+        plaintext = decrypt_data(data, master_password)
+    except ValueError as e:
+        print_error(str(e))
+        sys.exit(1)
+
+    console.print(Panel.fit(plaintext, title="[bold]Decrypted content[/bold]", border_style="green"))
 
 
 @cli.command(name="update")
