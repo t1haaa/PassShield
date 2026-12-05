@@ -1,5 +1,4 @@
 """
-إنشاء رموز QR لكلمات المرور
 QR Code Generation for Passwords
 """
 
@@ -10,7 +9,7 @@ from qrcode.image.styles.moduledrawers import SquareModuleDrawer
 
 def generate_qr_code(password: str, filename: str = "password_qr.png"):
     """
-    إنشاء رمز QR لكلمة المرور وحفظه كصورة
+    Generate QR code for password and save as image
     """
     try:
         qr = qrcode.QRCode(

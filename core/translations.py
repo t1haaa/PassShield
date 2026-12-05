@@ -1,5 +1,4 @@
 """
-نصوص الأداة باللغة الإنجليزية فقط
 Tool texts in English only
 """
 
@@ -7,7 +6,7 @@ TRANSLATIONS = {
     "en": {
         "name": "English",
         "code": "en",
-        "welcome": "Welcome to Strong Password Generator",
+        "welcome": "Welcome to PassShield",
         "enter_length": "Enter password length (default: 16, min: 8, max: 128): ",
         "use_upper": "Include uppercase letters (A-Z)? (y/n): ",
         "use_lower": "Include lowercase letters (a-z)? (y/n): ",
@@ -50,10 +49,10 @@ TRANSLATIONS = {
 
 
 def get_text(key, language="en"):
-    """إرجاع النص حسب المفتاح واللغة"""
+    """Return text by key and language"""
     return TRANSLATIONS.get(language, TRANSLATIONS["en"]).get(key, key)
 
 
 def get_language_name(language="en"):
-    """إرجاع اسم اللغة"""
+    """Return language name"""
     return TRANSLATIONS.get(language, TRANSLATIONS["en"]).get("name", "English")

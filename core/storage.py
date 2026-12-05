@@ -1,5 +1,4 @@
 """
-التخزين الآمن وتشفير الملفات
 Secure Storage and File Encryption
 """
 
@@ -10,7 +9,7 @@ import keyring
 
 def generate_encryption_key(password: str) -> bytes:
     """
-    إنشاء مفتاح تشفير من كلمة مرور رئيسية باستخدام مشتق المفتاح
+    Generate encryption key from master password using key derivation
     """
     from cryptography.hazmat.primitives import hashes
     from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
@@ -29,7 +28,7 @@ def generate_encryption_key(password: str) -> bytes:
 
 def encrypt_data(data: str, master_password: str) -> str:
     """
-    تشفير البيانات باستخدام كلمة مرور رئيسية
+    Encrypt data using master password
     """
     key = generate_encryption_key(master_password)
     f = Fernet(key)
@@ -39,7 +38,7 @@ def encrypt_data(data: str, master_password: str) -> str:
 
 def decrypt_data(encrypted_data: str, master_password: str) -> str:
     """
-    فك تشفير البيانات باستخدام كلمة مرور رئيسية
+    Decrypt data using master password
     """
     key = generate_encryption_key(master_password)
     f = Fernet(key)
@@ -49,14 +48,14 @@ def decrypt_data(encrypted_data: str, master_password: str) -> str:
 
 def save_passwords_secure(passwords, filename, encrypt=False, master_password=None):
     """
-    حفظ كلمات المرور مع Option للتشفير
+    Save passwords with optional encryption
     """
     from datetime import datetime
 
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     lines = []
     lines.append("=" * 60)
-    lines.append(f"  Strong Password Generator - Export")
+    lines.append(f"  PassShield - Export")
     lines.append(f"  Date: {timestamp}")
     lines.append("=" * 60)
     lines.append("")
@@ -84,7 +83,7 @@ def save_passwords_secure(passwords, filename, encrypt=False, master_password=No
 
 def save_to_keyring(service_name: str, username: str, password: str):
     """
-    حفظ كلمة المرور في سلسلة مفاتيح النظام (Keyring)
+    Save password to system keyring
     """
     try:
         keyring.set_password(service_name, username, password)
@@ -95,7 +94,7 @@ def save_to_keyring(service_name: str, username: str, password: str):
 
 def get_from_keyring(service_name: str, username: str):
     """
-    استرجاع كلمة المرور من سلسلة مفاتيح النظام
+    Retrieve password from system keyring
     """
     try:
         return keyring.get_password(service_name, username)

@@ -1,5 +1,4 @@
-# Strong Password Generator Configuration
-# إعدادات أداة إنشاء كلمات المرور
+# PassShield Configuration
 
 default_length: 16
 min_length: 8

@@ -1,5 +1,4 @@
 """
-تقييم قوة كلمة المرور باستخدام zxcvbn
 Password Strength Evaluation using zxcvbn library
 """
 
@@ -9,7 +8,7 @@ from rich.text import Text
 
 def check_strength(password):
     """
-    تقييم قوة كلمة المرور باستخدام مكتبة zxcvbn
+    Evaluate password strength using zxcvbn library
     """
     result = zxcvbn(password)
 
@@ -54,7 +53,7 @@ def check_strength(password):
 
 
 def format_feedback(feedback):
-    """تنسيق ملاحظات التقييم للعرض"""
+    """Format feedback for display"""
     lines = []
     for kind, text in feedback:
         if kind == "warning":

@@ -1,143 +1,143 @@
 # 🔐 PassShield v2.0
 
-> PassShield - Strong Password Generator for Kali Linux
+> Strong Password Generator for Kali Linux - Generate unbreakable passwords.
 > Built with advanced Python libraries for a beautiful terminal interface and realistic strength evaluation.
 
 ---
 
-## 📸 واجهة الأداة
+## 📸 Interface
 
-عند تشغيل الأداة تظهر واجهة ملونة وجذابة باستخدام مكتبة **Rich** مع:
-- شعار ASCII ملون
-- جداول تقييم القوة
-- لوحات جميلة لكلمات المرور
-- دعم رمز QR
-- تشفير الملفات المحفوظة
-
----
-
-## ✨ المميزات
-
-| الميزة | المكتبة المستخدمة |
-|--------|------------------|
-| واجهة ترمينية جميلة (Rich UI) | `rich` |
-| تقييم قوة واقعي (zxcvbn) | `zxcvbn` |
-| واجهة سطر أوامر احترافية (CLI) | `click` |
-| تشفير الملفات المحفوظة | `cryptography` |
-| حفظ آمن في نظام التشغيل | `keyring` |
-| إنشاء رموز QR | `qrcode[pil]` |
-| ملفات إعدادات YAML | `pyyaml` |
-| متغيرات بيئة | `python-dotenv` |
-| أمان تشفيري (secrets) | `secrets` (مكتبة قياسية) |
+When running the tool, a colorful and attractive interface appears using the **Rich** library with:
+- ASCII banner
+- Strength evaluation tables
+- Beautiful password panels
+- QR code support
+- Encrypted file saving
 
 ---
 
-## 📂 بنية المشروع ( احترافية )
+## ✨ Features
+
+| Feature | Library Used |
+|---------|-------------|
+| Beautiful Terminal UI (Rich UI) | `rich` |
+| Realistic Strength Evaluation (zxcvbn) | `zxcvbn` |
+| Professional CLI Interface | `click` |
+| File Encryption | `cryptography` |
+| Secure System Storage | `keyring` |
+| QR Code Generation | `qrcode[pil]` |
+| YAML Configuration Files | `pyyaml` |
+| Environment Variables | `python-dotenv` |
+| Cryptographic Security (secrets) | `secrets` (standard library) |
+
+---
+
+## 📂 Project Structure
 
 ```
 password-generator/
-├── main.py                 # نقطة الدخول الرئيسية (Click + Rich)
-├── README.md               # توثيق الأداة
-├── LICENSE                 # رخصة MIT
-├── requirements.txt        # جميع المتطلبات
-├── .env.example            # مثال على متغيرات البيئة
+├── main.py                 # Main entry point (Click + Rich)
+├── README.md               # Documentation
+├── LICENSE                 # MIT License
+├── requirements.txt        # All dependencies
+├── .env.example            # Example environment variables
 ├── config/
-│   └── config.yaml         # إعدادات الأداة
-├── core/                   # نواة الأداة
+│   └── config.yaml         # Tool configuration
+├── core/                   # Core module
 │   ├── __init__.py
-│   ├── generator.py        # مولد كلمات المرور (secrets)
-│   ├── strength.py         # تقييم القوة (zxcvbn)
-│   ├── translations.py     # النصوص (الإنجليزية فقط)
-│   ├── storage.py          # التشفير والتخزين (cryptography, keyring)
-│   └── qrcode_gen.py       # رموز QR (qrcode)
-├── utils/                  # أدوات مساعدة
+│   ├── generator.py        # Password generator (secrets)
+│   ├── strength.py         # Strength evaluation (zxcvbn)
+│   ├── translations.py     # Texts (English only)
+│   ├── storage.py          # Encryption & storage (cryptography, keyring)
+│   └── qrcode_gen.py       # QR codes (qrcode)
+├── utils/                  # Utilities
 │   ├── __init__.py
-│   ├── colors.py           # ألوان Rich
-│   ├── banner.py           # شعار Rich
-│   └── file_handler.py     # حفظ الملفات
-└── assets/                 # ملفات إضافية (صور QR، إلخ)
+│   ├── colors.py           # Rich colors
+│   ├── banner.py           # Rich banner
+│   └── file_handler.py     # File saving
+└── assets/                 # Additional files (QR images, etc.)
 ```
 
 ---
 
-## 🚀 التثبيت والتشغيل على كالي لينكس
+## 🚀 Installation on Kali Linux
 
-### 1. الانتقال إلى المجلد
+### 1. Navigate to the folder
 ```bash
-cd ~/Desktop/password-generator
+cd ~/Desktop/PassShield
 ```
 
-### 2. منح صلاحية التشغيل
+### 2. Grant execution permissions
 ```bash
 chmod +x install.sh run.sh
 ```
 
-### 3. تشغيل التثبيت (يخلق البيئة ويعملق المكتبات تلقائياً)
+### 3. Run installation (creates environment and installs libraries automatically)
 ```bash
 ./install.sh
 ```
 
-### 4. تشغيل الأداة
+### 4. Run the tool
 ```bash
 ./run.sh
 ```
 
-أو مباشرة عبر سطر الأوامر:
+Or directly via command line:
 ```bash
 ./run.sh generate --length 20 --count 3
 ```
 
 ---
 
-## 📋 أمثلة على الاستخدام
+## 📋 Usage Examples
 
 ```bash
-# تشغيل تفاعلي
+# Run interactively
 ./run.sh
 
-# إنشاء كلمة مرور بطول 20 حرف
+# Generate 20-character password
 ./run.sh generate --length 20
 
-# إنشاء 5 كلمات مرور بطول 24 حرف
+# Generate 5 passwords of 24 characters
 ./run.sh generate --length 24 --count 5
 
-# بدون رموز خاصة
+# Without special symbols
 ./run.sh generate --length 16 --no-symbols
 
-# استبعاد الأحرف الغامضة
+# Exclude ambiguous characters
 ./run.sh generate --length 16 --ambiguous
 
-# حفظ في ملف مع تشفير ورموز QR
+# Save to file with encryption and QR codes
 ./run.sh generate --length 20 --count 3 --output passwords.txt --encrypt --qr
 
-# مساعدة
+# Help
 ./run.sh --help
 ./run.sh generate --help
 ```
 
 ---
 
-## 🔒 لماذا هذه الكلمات غير قابلة للكسر؟
+## 🔒 Why These Passwords Are Unbreakable
 
-1. **وحدة `secrets`**: تستخدم مولد الأعداد العشوائية التشفيري الآمن (`cryptographically secure`) وليس المولد العادي `random`.
-2. **مكتبة `zxcvbn`**: تقييم واقعي لقوة كلمة المرور بناءً على أنماط الهجمات الحقيقية (قواميس، تكرار، أنماط لوحة المفاتيح).
-3. **خلط آمن**: يتم خلط الأحرف باستخدام `secrets.SystemRandom().shuffle()`.
-4. **تشفير الملفات**: يمكن تشفير ملفات الحفظ باستخدام `cryptography` (Fernet + PBKDF2).
-5. **تخزين آمن**: دعم حفظ في سلسلة مفاتيح النظام عبر `keyring`.
-
----
-
-## 📦 متطلبات النظام
-
-- بايثون 3.8 أو أحدث
-- نظام تشغيل يدعم ألوان ANSI (كالي لينكس، أوبنتو، دبيان، macOS، ويندوز)
-- مكتبة Pillow لإنشاء صور QR (تتضمنها `qrcode[pil]`)
+1. **`secrets` module**: Uses cryptographically secure random number generator, not the regular `random`.
+2. **`zxcvbn` library**: Realistic password strength evaluation based on real attack patterns (dictionaries, repetition, keyboard patterns).
+3. **Secure shuffling**: Characters are shuffled using `secrets.SystemRandom().shuffle()`.
+4. **File encryption**: Saved files can be encrypted using `cryptography` (Fernet + PBKDF2).
+5. **Secure storage**: Supports saving to system keyring via `keyring`.
 
 ---
 
-## ⚙️ الإعدادات (config.yaml)
+## 📦 System Requirements
 
-يمكن تعديل الإعدادات في ملف `config/config.yaml`:
+- Python 3.8 or higher
+- Operating system supporting ANSI colors (Kali Linux, Ubuntu, Debian, macOS, Windows)
+- Pillow library for QR image generation (included in `qrcode[pil]`)
+
+---
+
+## ⚙️ Configuration (config.yaml)
+
+You can modify settings in `config/config.yaml`:
 
 ```yaml
 default_length: 16
@@ -159,9 +159,9 @@ show_qrcode: false
 
 ---
 
-## 🔐 متغيرات البيئة (.env)
+## 🔐 Environment Variables (.env)
 
-انسخ `.env.example` إلى `.env` وعدل القيم:
+Copy `.env.example` to `.env` and modify values:
 
 ```bash
 cp .env.example .env
@@ -169,24 +169,24 @@ cp .env.example .env
 
 ---
 
-## ⚠️ تحذير أمني
+## ⚠️ Security Warning
 
-- لا تشارك كلمات المرور المولدة مع أي شخص.
-- احفظ كلمات المرور في مدير كلمات مرور موثوق (Bitwarden، KeePass، 1Password).
-- إذا استخدمت التشفير، لا تنسى كلمة المرور الرئيسية (Master Password).
-- الأداة تولّد كلمات مرور عشوائية في كل تشغيل، لذا تأكد من حفظ الكلمة قبل إغلاق البرنامج.
-
----
-
-## 📄 الرخصة
-
-هذه الأداة متاحة تحت رخصة MIT. راجع ملف `LICENSE` للتفاصيل.
+- Never share generated passwords with anyone.
+- Store passwords in a trusted password manager (Bitwarden, KeePass, 1Password).
+- If you use encryption, don't forget the master password.
+- The tool generates random passwords each run, so make sure to save the password before closing the program.
 
 ---
 
-## 🤝 المساهمة
+## 📄 License
 
-المشروع مفتوح المصدر ويمكن المساهمة فيه عبر طلبات السحب (Pull Requests).
+This tool is available under the MIT License. See `LICENSE` file for details.
+
+---
+
+## 🤝 Contributing
+
+The project is open source and contributions are welcome via Pull Requests.
 
 ---
 

@@ -1,5 +1,4 @@
 """
-التعامل مع الملفات وحفظ كلمات المرور
 File handling for saving passwords
 """
 
@@ -9,7 +8,7 @@ from utils.colors import console, print_success, print_error, print_info
 
 def save_passwords(passwords, filename="passwords.txt", encrypt=False, master_password=None):
     """
-    حفظ قائمة كلمات المرور في ملف نصي مع Option للتشفير
+    Save password list to text file with optional encryption
     """
     try:
         success, msg = save_passwords_secure(

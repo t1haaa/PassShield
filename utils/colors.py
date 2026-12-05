@@ -1,6 +1,5 @@
 """
-ألوان وتنسيق الترمينال باستخدام مكتبة rich
-Terminal colors and formatting using rich library
+Colors module using rich library
 """
 
 from rich.console import Console

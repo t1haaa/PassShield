@@ -1,6 +1,5 @@
 """
-شعار الأداة باستخدام مكتبة rich
-ASCII Banner using rich library
+Banner module using rich library
 """
 
 from rich.console import Console
@@ -12,14 +11,10 @@ from utils.colors import console, print_header, print_success, print_error, prin
 
 def get_banner(language="en"):
     """
-    إرجاع شعار الأداة مع تنسيق rich جذاب
+    Return tool banner with rich formatting
     """
-    if language == "ar":
-        subtitle = "درع الكلمة - أداة إنشاء كلمات مرور قوية"
-        desc = "مقاومة لأدوات كسر كلمات المرور - لأنظمة كالي لينكس"
-    else:
-        subtitle = "PassShield"
-        desc = "Strong Password Generator - For Kali Linux"
+    subtitle = "PassShield"
+    desc = "Strong Password Generator - For Kali Linux"
 
     ascii_art = """
 ╔═══════════════════════════════════════════════════════════════════════════════╗
@@ -62,10 +57,10 @@ def get_banner(language="en"):
 
 
 def print_banner(language="en"):
-    """طباعة الشعار على الشاشة"""
+    """Print banner to screen"""
     console.print(get_banner(language))
 
 
 def print_menu_divider():
-    """طباعة فاصل للقوائم"""
+    """Print menu divider"""
     console.print("─" * 70, style="blue")

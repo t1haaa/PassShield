@@ -1,5 +1,4 @@
 """
-مولد كلمات المرور الآمن باستخدام وحدة secrets التشفيرية
 Secure Password Generator using secrets module
 """
 
@@ -25,7 +24,7 @@ def generate_password(
     ensure_all_types=True,
 ):
     """
-    إنشاء كلمة مرور عشوائية آمنة تشفيرياً.
+    Generate cryptographically secure random password.
     """
     chars = ""
     if use_lower:
@@ -38,13 +37,13 @@ def generate_password(
         chars += SYMBOLS
 
     if not chars:
-        raise ValueError("يجب اختيار نوع واحد على الأقل من الأحرف")
+        raise ValueError("At least one character type must be selected")
 
     if exclude_ambiguous:
         chars = "".join(c for c in chars if c not in AMBIGUOUS_CHARS)
 
     if not chars:
-        raise ValueError("بعد استبعاد الأحرف الغامضة لم تبقى أي أحرف صالحة")
+        raise ValueError("After excluding ambiguous characters, no valid characters remain")
 
     required = []
     if use_lower:
@@ -58,7 +57,7 @@ def generate_password(
 
     if ensure_all_types and length < len(required):
         raise ValueError(
-            f"طول كلمة المرور ({length}) أصغر من عدد الأنواع المطلوبة ({len(required)})"
+            f"Password length ({length}) is smaller than required types ({len(required)})"
         )
 
     if ensure_all_types:
@@ -73,5 +72,5 @@ def generate_password(
 
 
 def generate_multiple(count, **kwargs):
-    """إنشاء كلمات مرور متعددة"""
+    """Generate multiple passwords"""
     return [generate_password(**kwargs) for _ in range(count)]

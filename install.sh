@@ -1,12 +1,12 @@
 #!/bin/bash
 # ==============================================================================
 # PassShield - Installer for Kali Linux
-# يقوم بتثبيت أحدث إصدار تلقائياً من مستودع GitHub
+# Installs latest version automatically from GitHub repository
 # ==============================================================================
 
 set -e
 
-REPO_URL="https://github.com/taha/PassShield.git"
+REPO_URL="https://github.com/t1haaa/PassShield.git"
 INSTALL_DIR="$HOME/Desktop/PassShield"
 
 echo "============================================================"
@@ -27,73 +27,75 @@ print_warning() {
     echo -e "\033[1;33m[!]\033[0m $1"
 }
 
-# دالة التحقق من بايثون
+# Check Python 3
 check_python() {
     if ! command -v python3 &> /dev/null; then
-        print_error "Python 3 غير مثبت! يرجى تثبيته أولاً:"
+        print_error "Python 3 is not installed! Please install it first:"
         echo "  sudo apt update && sudo apt install python3 python3-venv python3-pip git"
         exit 1
     fi
-    print_success "بايثون 3 موجود: $(python3 --version)"
+    print_success "Python 3 found: $(python3 --version)"
 }
 
-# دالة تحميل أو تحديث الكود من GitHub
+# Download or update code from GitHub
 download_latest() {
     if [ -d "$INSTALL_DIR" ]; then
-        print_info "تم العثور على تثبيت سابق لـ PassShield. جاري التحديث إلى أحدث إصدار..."
+        print_info "Existing PassShield installation found. Updating to latest version..."
         cd "$INSTALL_DIR"
         git pull origin main || {
-            print_warning "فشل في السحب التلقائي. جاري إعادة الاستنساخ..."
+            print_warning "Auto-pull failed. Re-cloning repository..."
             cd ..
             rm -rf "$INSTALL_DIR"
             git clone "$REPO_URL" "$INSTALL_DIR"
         }
     else
-        print_info "جاري تنزيل أحدث إصدار من GitHub..."
+        print_info "Downloading latest version from GitHub..."
         git clone "$REPO_URL" "$INSTALL_DIR"
     fi
-    print_success "تم تنزيل أحدث إصدار بنجاح"
+    print_success "Latest version downloaded successfully"
 }
 
-# دالة إعداد البيئة الافتراضية
+# Setup virtual environment
 setup_venv() {
     cd "$INSTALL_DIR"
     
     if [ -d "venv" ]; then
-        print_info "البيئة الافتراضية موجودة بالفعل"
+        print_info "Virtual environment already exists"
     else
-        print_info "إنشاء البيئة الافتراضية (venv)..."
+        print_info "Creating virtual environment (venv)..."
         python3 -m venv venv
-        print_success "تم إنشاء البيئة الافتراضية"
+        print_success "Virtual environment created"
     fi
     
     source venv/bin/activate
     
-    print_info "تثبيت المكتبات المطلوبة..."
+    print_info "Installing required libraries..."
     pip install --upgrade pip -q
     pip install -r requirements.txt -q
-    print_success "تم تثبيت جميع المكتبات"
+    print_success "All libraries installed"
     
     deactivate
 }
 
-# دالة إنشاء ملف التشغيل السريع
+# Create run script
 create_run_script() {
+    print_info "Creating run script (run.sh)..."
+    
     cat > "$INSTALL_DIR/run.sh" << 'EOF'
 #!/bin/bash
 # ==============================================================================
 # PassShield - Launcher for Kali Linux
-# يقوم بتحميل أحدث إصدار تلقائياً قبل التشغيل
+# Automatically downloads latest version before running
 # ==============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-# تحديث الكود إلى أحدث إصدار من GitHub
-echo "[INFO] جاري التحقق من وجود تحديثات..."
-git pull origin main 2>/dev/null || echo "[INFO] يستخدم الإصدار المحلي"
+# Update code to latest version from GitHub
+echo "[INFO] Checking for updates..."
+git pull origin main 2>/dev/null || echo "[INFO] Using local version"
 
-# ألوان
+# Colors
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
@@ -103,26 +105,26 @@ NC='\033[0m'
 print_info() { echo -e "${CYAN}[INFO]${NC} $1"; }
 print_success() { echo -e "${GREEN}[✓]${NC} $1"; }
 
-# دالة إعداد البيئة
+# Setup environment
 setup_environment() {
     if ! command -v python3 &> /dev/null; then
-        echo -e "${RED}[✗] Python 3 غير مثبت!${NC}"
+        echo -e "${RED}[✗] Python 3 is not installed!${NC}"
         exit 1
     fi
 
     if [ ! -d "venv" ]; then
-        print_info "إنشاء البيئة الافتراضية لأول مرة..."
+        print_info "Creating virtual environment for first time..."
         python3 -m venv venv
-        print_success "تم إنشاء البيئة الافتراضية"
+        print_success "Virtual environment created"
     fi
 
     source venv/bin/activate
 
     if ! python -c "import rich" 2>/dev/null; then
-        print_info "تثبيت المكتبات المطلوبة..."
+        print_info "Installing required libraries..."
         pip install --upgrade pip -q
         pip install -r requirements.txt -q
-        print_success "تم تثبيت جميع المكتبات"
+        print_success "All libraries installed"
     fi
 }
 
@@ -142,7 +144,7 @@ main() {
     setup_environment
     
     echo ""
-    print_success "البيئة جاهزة! جاري تشغيل PassShield..."
+    print_success "Environment ready! Starting PassShield..."
     echo ""
     
     python main.py "$@"
@@ -154,12 +156,12 @@ main "$@"
 EOF
 
     chmod +x "$INSTALL_DIR/run.sh"
-    print_success "تم إنشاء ملف التشغيل السريع"
+    print_success "Run script created"
 }
 
-# دالة إنشاء أيقونة سطح المكتب
+# Create desktop entry
 create_desktop_entry() {
-    print_info "إنشاء أيقونة سطح المكتب..."
+    print_info "Creating desktop shortcut..."
     
     DESKTOP_FILE="$HOME/.local/share/applications/passshield.desktop"
     mkdir -p "$HOME/.local/share/applications"
@@ -179,10 +181,10 @@ StartupNotify=true
 EOF
 
     chmod +x "$DESKTOP_FILE"
-    print_success "تم إنشاء أيقونة سطح المكتب: $DESKTOP_FILE"
+    print_success "Desktop shortcut created: $DESKTOP_FILE"
 }
 
-# التنفيذ الرئيسي
+# Main execution
 main() {
     echo ""
     check_python
@@ -196,14 +198,14 @@ main() {
     create_desktop_entry
     echo ""
     echo "============================================================"
-    print_success "تم التثبيت بنجاح! 🎉"
+    print_success "Installation complete! 🎉"
     echo "============================================================"
     echo ""
-    print_info "للتشغيل في أي وقت:"
+    print_info "To run anytime:"
     echo "  1. cd $INSTALL_DIR && ./run.sh"
-    echo "  2. أو اضغط على أيقونة PassShield من قائمة التطبيقات"
+    echo "  2. Or click the PassShield icon from the applications menu"
     echo ""
-    print_info "يتم تحديث الأداة تلقائياً إلى أحدث إصدار عند كل تشغيل"
+    print_info "Tool updates automatically to latest version on each run"
     echo ""
 }
 

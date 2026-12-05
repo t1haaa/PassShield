@@ -4,14 +4,14 @@
 PassShield - CLI Tool for Kali Linux
 Strong Password Generator
 
-نقطة الدخول الرئيسية للتطبيق باستخدام مكتبات:
-- rich: واجهة ترمينية جميلة
-- zxcvbn: تقييم قوة كلمة المرور
-- click: واجهة سطر أوامر احترافية
-- cryptography: تشفير الملفات
-- keyring: حفظ آمن في نظام التشغيل
-- qrcode: إنشاء رموز QR
-- pyyaml: ملفات إعدادات
+Main entry point using libraries:
+- rich: Beautiful terminal interface
+- zxcvbn: Password strength evaluation
+- click: Professional CLI interface
+- cryptography: File encryption
+- keyring: Secure system storage
+- qrcode: QR code generation
+- pyyaml: YAML configuration files
 """
 
 import sys
@@ -19,7 +19,7 @@ import os
 import yaml
 from dotenv import load_dotenv
 
-# إضافة المسار الحالي لاستيراد الوحدات الداخلية
+# Add current directory to path for internal imports
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import click
@@ -41,15 +41,15 @@ from core.qrcode_gen import generate_qr_code
 from core.translations import get_text, get_language_name, TRANSLATIONS
 
 
-# تحميل متغيرات البيئة
+# Load environment variables
 load_dotenv(os.path.join(os.path.dirname(__file__), ".env.example"))
 
-# تحميل الإعدادات من ملف YAML
+# Load configuration from YAML
 CONFIG_PATH = os.path.join(os.path.dirname(__file__), "config", "config.yaml")
 
 
 def load_config():
-    """تحميل الإعدادات من ملف YAML"""
+    """Load configuration from YAML file"""
     try:
         with open(CONFIG_PATH, "r", encoding="utf-8") as f:
             return yaml.safe_load(f)
@@ -71,7 +71,7 @@ def load_config():
 
 
 def save_config(config):
-    """حفظ الإعدادات في ملف YAML"""
+    """Save configuration to YAML file"""
     try:
         with open(CONFIG_PATH, "w", encoding="utf-8") as f:
             yaml.dump(config, f, default_flow_style=False, allow_unicode=True)
@@ -82,12 +82,12 @@ def save_config(config):
 
 
 def clear_screen():
-    """مسح شاشة الترمينال"""
+    """Clear terminal screen"""
     os.system("cls" if os.name == "nt" else "clear")
 
 
 def ask_yes_no(prompt, default=True):
-    """طرح سؤال نعم/لا باستخدام rich"""
+    """Ask yes/no question using rich"""
     default_text = "Y/n" if default else "y/N"
     full_prompt = f"{prompt} [{default_text}] "
     choice = Prompt.ask(full_prompt, default="y" if default else "n").strip().lower()
@@ -101,7 +101,7 @@ def ask_yes_no(prompt, default=True):
 
 
 def ask_int(prompt, default=16, min_val=4, max_val=128):
-    """طرح سؤال يطلب إدخال رقم صحيح"""
+    """Ask for integer input"""
     while True:
         try:
             choice = Prompt.ask(prompt, default=str(default)).strip()
@@ -118,12 +118,12 @@ def ask_int(prompt, default=16, min_val=4, max_val=128):
 
 
 def ask_string(prompt, default=""):
-    """طرح سؤال يطلب إدخال نص"""
+    """Ask for string input"""
     return Prompt.ask(prompt, default=default).strip()
 
 
 def interactive_mode(config):
-    """وضع التشغيل التفاعلي مع واجهة rich جميلة"""
+    """Interactive mode with rich interface"""
     t = lambda key: get_text(key, "en")
     
     clear_screen()
@@ -233,9 +233,9 @@ def interactive_mode(config):
         
         save_passwords(passwords, filename, encrypt=encrypt, master_password=master_password)
         
-        # حفظ في keyring أيضًا
+        # Save to keyring as well
         for i, pwd in enumerate(passwords, 1):
-            save_to_keyring("StrongPasswordGen", f"password_{i}", pwd)
+            save_to_keyring("PassShield", f"password_{i}", pwd)
     
     console.print()
     print_info(t("tip"))
@@ -245,10 +245,10 @@ def interactive_mode(config):
 
 
 def display_password_rich(password, index, show_strength=True, show_qrcode=False):
-    """عرض كلمة المرور مع واجهة rich محسنة"""
+    """Display password with rich interface"""
     t = lambda key: get_text(key, "en")
     
-    # لوحة كلمة المرور
+    # Password panel
     console.print(Panel.fit(
         f"[password]{password}[/password]",
         title=f"[bold]{t('password_label')} #{index}[/bold]",
@@ -258,7 +258,7 @@ def display_password_rich(password, index, show_strength=True, show_qrcode=False
     if show_strength:
         result = check_strength(password)
         
-        # جدول تقييم القوة
+        # Strength table
         table = Table(title=f"[bold]{t('strength_label')}[/bold]", show_header=False)
         table.add_column("Metric", style="cyan")
         table.add_column("Value", style="magenta")
@@ -287,7 +287,7 @@ def display_password_rich(password, index, show_strength=True, show_qrcode=False
 
 
 def view_config(config):
-    """عرض الإعدادات الحالية"""
+    """Display current configuration"""
     t = lambda key: get_text(key, "en")
     
     clear_screen()
@@ -309,7 +309,7 @@ def view_config(config):
 
 @click.group()
 def cli():
-    """Strong Password Generator - Generate secure, unbreakable passwords"""
+    """PassShield - Generate secure, unbreakable passwords"""
     pass
 
 
@@ -381,7 +381,7 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
         save_passwords(passwords, output, encrypt=encrypt, master_password=master_password)
         
         for i, pwd in enumerate(passwords, 1):
-            save_to_keyring("StrongPasswordGen", f"password_{i}", pwd)
+            save_to_keyring("PassShield", f"password_{i}", pwd)
 
 
 @cli.command()
@@ -417,9 +417,9 @@ def version():
 
 
 def main():
-    """الدالة الرئيسية"""
+    """Main function"""
     try:
-        # إذا لم تُمرر أي معاملات، انتقل إلى وضع تفاعلي
+        # If no arguments, start interactive mode
         if len(sys.argv) == 1:
             config = load_config()
             
