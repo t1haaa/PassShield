@@ -810,6 +810,7 @@ def _auto_update_on_startup():
   passshield decrypt passwords.txt.enc --plain""")
 def cli():
     """PassShield - Secure password generator & strength analyzer."""
+    configure_console(no_color=bool(os.environ.get("NO_COLOR")))
     _auto_update_on_startup()
 
 
