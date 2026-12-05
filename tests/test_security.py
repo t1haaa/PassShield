@@ -254,8 +254,14 @@ class TestKAnonymityHashing(unittest.TestCase):
         self.assertEqual(len(prefix), 5)
         self.assertTrue(all(c in "0123456789ABCDEF" for c in prefix))
 
-    def test_check_pwned_structure(self):
+    @patch("urllib.request.urlopen")
+    def test_check_pwned_structure(self, mock_urlopen):
         """check_pwned should return dict with expected keys."""
+        mock_response = MagicMock()
+        mock_response.status = 200
+        mock_response.read.return_value = b"ABCDEF0123456789ABCDEF0123456789ABC:1\n"
+        mock_urlopen.return_value.__enter__.return_value = mock_response
+
         result = check_pwned("nonexistentpassword12345")
         self.assertIn("found", result)
         self.assertIn("count", result)

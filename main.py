@@ -33,7 +33,7 @@ from rich.align import Align
 
 from utils.colors import console, print_success, print_error, print_info, print_warning, print_password
 from utils.banner import print_banner, print_menu_divider
-from utils.clipboard import copy_to_clipboard, get_clipboard, schedule_clear_clipboard, _find_clipboard_tool
+from utils.clipboard import copy_to_clipboard, get_clipboard, schedule_clear_clipboard, schedule_clear_clipboard_detached, _find_clipboard_tool
 from core.qrcode_gen import generate_qr_ascii, generate_qr_code_png
 from utils.file_handler import save_passwords
 from core.generator import (
@@ -420,8 +420,11 @@ def display_password_rich(
             if success:
                 print_success(f"Copied to clipboard ({tool})")
                 if clear_after > 0:
-                    schedule_clear_clipboard(password, clear_after, tool)
-                    print_info(f"Clipboard will auto-clear in {clear_after}s if unchanged")
+                    scheduled = schedule_clear_clipboard_detached(password, clear_after, tool)
+                    if scheduled:
+                        print_info(f"Clipboard will auto-clear in {clear_after}s if unchanged")
+                    else:
+                        print_warning("Could not schedule clipboard auto-clear")
             else:
                 print_error(f"Clipboard copy failed: {msg}")
         else:
@@ -512,20 +515,21 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
     # Handle presets first
     if preset:
         try:
-            pwd = _generate_with_preset(preset, length=length)
-            passwords = [pwd]
+            passwords = [_generate_with_preset(preset, length=length) for _ in range(count)]
         except ValueError as e:
             print_error(str(e))
             sys.exit(1)
     elif passphrase:
         try:
-            pwd = generate_passphrase(
-                word_count=words,
-                separator=separator,
-                capitalize=capitalize,
-                include_number=include_number,
-            )
-            passwords = [pwd]
+            passwords = [
+                generate_passphrase(
+                    word_count=words,
+                    separator=separator,
+                    capitalize=capitalize,
+                    include_number=include_number,
+                )
+                for _ in range(count)
+            ]
         except ValueError as e:
             print_error(str(e))
             sys.exit(1)
@@ -560,7 +564,7 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
             if tool:
                 copy_to_clipboard(passwords[0], tool)
                 if clear_after > 0:
-                    schedule_clear_clipboard(passwords[0], clear_after, tool)
+                    schedule_clear_clipboard_detached(passwords[0], clear_after, tool)
         sys.exit(0)
 
     # Normal mode: display each password
@@ -574,11 +578,16 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
             check_pwned_flag=check_pwned,
         )
         if qr_save:
+            save_path = qr_save
+            if len(passwords) > 1:
+                root, ext = os.path.splitext(qr_save)
+                ext = ext or ".png"
+                save_path = f"{root}_{i}{ext}"
             print_warning(
-                f"Saving QR code to disk: {qr_save}. "
+                f"Saving QR code to disk: {save_path}. "
                 f"This writes an unencrypted visual copy of the password."
             )
-            success, msg = generate_qr_code_png(pwd, qr_save)
+            success, msg = generate_qr_code_png(pwd, save_path)
             if success:
                 print_success(f"QR code saved to: {msg} (permissions: 0o600)")
             else:

@@ -3,6 +3,7 @@ name: CI / Security
 on:
   push:
     branches: [ main ]
+    tags: [ "v*" ]
   pull_request:
     branches: [ main ]
 
@@ -40,22 +41,14 @@ jobs:
 
       - name: Run Bandit security scan
         run: |
-          bandit -r core/ utils/ main.py --exit-zero || true
-
-      - name: Upload test results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pytest-results-${{ matrix.python-version }}
-          path: |
-            .pytest_cache/
-            test_reports/
-          retention-days: 7
+          bandit -r core/ utils/ main.py -ll
 
   release:
     needs: test-and-scan
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -79,12 +72,9 @@ jobs:
           sha256sum * > SHA256SUMS
           cat SHA256SUMS
 
-      - name: Upload release artifacts
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Create GitHub Release and upload artifacts
+        uses: softprops/action-gh-release@v2
         with:
-          upload_url: ${{ github.event.release.upload_url }}
-          asset_path: ./dist/SHA256SUMS
-          asset_name: SHA256SUMS
-          asset_content_type: text/plain
+          files: |
+            dist/*
+          generate_release_notes: true

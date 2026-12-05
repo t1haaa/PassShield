@@ -13,6 +13,7 @@ if the clipboard still contains the copied password.
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import time
 
@@ -127,7 +128,7 @@ def schedule_clear_clipboard(
     delay_seconds: int,
     tool: str | None = None,
 ) -> threading.Thread | None:
-    """Spawn a detached timer thread that clears the clipboard after a delay,
+    """Spawn a timer thread that clears the clipboard after a delay,
     but only if the clipboard still contains the given password.
 
     Args:
@@ -180,3 +181,68 @@ def schedule_clear_clipboard(
     thread = threading.Thread(target=_clear_if_still_password, daemon=True)
     thread.start()
     return thread
+
+
+def schedule_clear_clipboard_detached(
+    password: str,
+    delay_seconds: int,
+    tool: str | None = None,
+) -> bool:
+    """Schedule clipboard clear in a detached background process.
+
+    Use this when the main process may exit immediately (e.g. --raw mode).
+
+    Args:
+        password: The password that was copied.
+        delay_seconds: Seconds to wait before clearing (0 to disable).
+        tool: Explicit clipboard tool or None to auto-detect.
+
+    Returns:
+        bool: True if a detached clearer was started.
+    """
+    if delay_seconds <= 0:
+        return False
+
+    if tool is None:
+        tool = _find_clipboard_tool()
+    if tool is None:
+        return False
+
+    code = r"""
+import subprocess, sys, time
+password, delay, tool = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+time.sleep(delay)
+try:
+    if tool == 'wl-copy':
+        r = subprocess.run([tool, '-o'], capture_output=True, timeout=5)
+        if r.returncode == 0 and r.stdout.decode('utf-8', errors='replace').strip() == password:
+            subprocess.run([tool], input=b'', check=True, timeout=5, capture_output=True)
+    elif tool == 'xclip':
+        r = subprocess.run([tool, '-selection', 'clipboard', '-o'], capture_output=True, timeout=5)
+        if r.returncode == 0 and r.stdout.decode('utf-8', errors='replace').strip() == password:
+            subprocess.run([tool, '-selection', 'clipboard'], input=b'', check=True, timeout=5, capture_output=True)
+    elif tool == 'xsel':
+        r = subprocess.run([tool, '-o', '-b'], capture_output=True, timeout=5)
+        if r.returncode == 0 and r.stdout.decode('utf-8', errors='replace').strip() == password:
+            subprocess.run([tool, '-c', '-b'], check=True, timeout=5, capture_output=True)
+except Exception:
+    pass
+"""
+    try:
+        kwargs = {
+            "stdout": subprocess.DEVNULL,
+            "stderr": subprocess.DEVNULL,
+            "stdin": subprocess.DEVNULL,
+            "close_fds": True,
+        }
+        if os.name == "nt":
+            kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
+        else:
+            kwargs["start_new_session"] = True
+        subprocess.Popen(
+            [sys.executable, "-c", code, password, str(delay_seconds), tool],
+            **kwargs,
+        )
+        return True
+    except Exception:
+        return False

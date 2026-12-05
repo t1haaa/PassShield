@@ -196,13 +196,21 @@ def generate_password(
 
 def generate_api_key(length: int = 64) -> str:
     """Generate a URL-safe Base64 API key token using secrets.token_urlsafe."""
-    # token_urlsafe(n) returns ceil(n * 4 / 3) chars; for 64 chars use n=48
-    n_bytes = (length * 3) // 4
+    if not isinstance(length, int) or length < MIN_LENGTH or length > MAX_LENGTH:
+        raise ValueError(
+            f"API key length must be an integer between {MIN_LENGTH} and {MAX_LENGTH}"
+        )
+    # token_urlsafe(n) returns enough chars; trim to requested length.
+    n_bytes = max((length * 3) // 4, length)
     return secrets.token_urlsafe(n_bytes)[:length]
 
 
 def generate_wifi_password(length: int = 24) -> str:
     """Generate a WPA2/WPA3-compatible WiFi password excluding router-unsafe symbols."""
+    if not isinstance(length, int) or length < MIN_LENGTH or length > MAX_LENGTH:
+        raise ValueError(
+            f"WiFi password length must be an integer between {MIN_LENGTH} and {MAX_LENGTH}"
+        )
     # Build safe symbol set excluding quotes, backslashes, spaces
     safe_symbols = "".join(c for c in SYMBOLS if c not in WIFI_UNSAFE)
     chars = LOWERCASE + UPPERCASE + DIGITS + safe_symbols
@@ -215,6 +223,10 @@ def generate_wifi_password(length: int = 24) -> str:
         secrets.choice(safe_symbols),
     ]
     remaining = length - len(required)
+    if remaining < 0:
+        raise ValueError(
+            f"WiFi password length ({length}) is smaller than required character sets (4)"
+        )
     password_list = required + [secrets.choice(chars) for _ in range(remaining)]
     secrets.SystemRandom().shuffle(password_list)
     return "".join(password_list)

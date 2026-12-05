@@ -60,7 +60,7 @@ main() {
     echo "║                                                              ║"
     echo "║              PassShield for Kali Linux                       ║"
     echo "║                                                              ║"
-    echo "║      Strong Password Generator - Unbreakable Passwords       ║"
+    echo "║      Strong Password Generator - Secure Passwords           ║"
     echo "║                                                              ║"
     echo "╚═══════════════════════════════════════════════════════════════╝"
     echo -e "${NC}"
