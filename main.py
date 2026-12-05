@@ -712,16 +712,16 @@ def _run_update_sync(*, auto: bool = False):
                 return False
 
             local = subprocess.run(["git", "rev-parse", "HEAD"], cwd=APP_DIR, capture_output=True, text=True, timeout=10)
-            remote = subprocess.run(["git", "rev-parse", "origin/main"], cwd=APP_DIR, capture_output=True, text=True, timeout=10)
+            remote = subprocess.run(["git", "rev-parse", "FETCH_HEAD"], cwd=APP_DIR, capture_output=True, text=True, timeout=10)
             if local.returncode == 0 and remote.returncode == 0 and local.stdout.strip() == remote.stdout.strip():
                 if not auto:
                     print_success("You are already on the latest version.")
                 return True
 
-            # Prefer ff-only; if diverged (common on self-installed clones), force-sync to origin/main.
-            result = subprocess.run(["git", "pull", "--ff-only", "origin", "main"], cwd=APP_DIR, capture_output=True, text=True, timeout=60)
+            # Prefer ff-only; if diverged (common on self-installed clones), force-sync to fetched main.
+            result = subprocess.run(["git", "merge", "--ff-only", "FETCH_HEAD"], cwd=APP_DIR, capture_output=True, text=True, timeout=60)
             if result.returncode != 0:
-                result = subprocess.run(["git", "reset", "--hard", "origin/main"], cwd=APP_DIR, capture_output=True, text=True, timeout=60)
+                result = subprocess.run(["git", "reset", "--hard", "FETCH_HEAD"], cwd=APP_DIR, capture_output=True, text=True, timeout=60)
 
         if result.returncode != 0:
             msg = result.stderr.strip() or result.stdout.strip()
@@ -767,7 +767,6 @@ def _auto_update_on_startup():
         return
 
     try:
-        print_info("Checking for updates...")
         status = _run_update_sync(auto=True)
         if status == "updated":
             sys.exit(0)
