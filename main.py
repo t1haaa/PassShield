@@ -9,10 +9,8 @@ Main entry point using libraries:
 - zxcvbn: Password strength evaluation
 - click: Professional CLI interface
 - cryptography: File encryption
-- keyring: Secure system storage
 - qrcode: QR code generation
 - pyyaml: YAML configuration files
-- python-dotenv: Environment variables
 """
 
 import sys
@@ -43,7 +41,7 @@ from core.generator import (
 )
 from core.strength import check_strength, format_feedback
 from core.storage import check_pwned
-from core.translations import get_text, get_language_name, TRANSLATIONS
+from core.translations import get_text
 
 
 # ---------------------------------------------------------------------------
@@ -521,6 +519,10 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
         print_error("--words/--separator/--capitalize/--include-number require --passphrase.")
         sys.exit(1)
 
+    if encrypt and not output:
+        print_error("--encrypt requires --output.")
+        sys.exit(1)
+
     if raw:
         incompatible = []
         if output:
@@ -533,8 +535,6 @@ def generate(length, count, no_upper, no_lower, no_digits, no_symbols,
             incompatible.append("--qr")
         if check_pwned:
             incompatible.append("--check-pwned")
-        if no_strength:
-            incompatible.append("--no-strength")
         if incompatible:
             print(f"Error: --raw cannot be combined with: {', '.join(incompatible)}", file=sys.stderr)
             sys.exit(1)

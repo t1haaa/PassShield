@@ -26,8 +26,12 @@ def _find_clipboard_tool() -> str | None:
         str | None: Command name (e.g., "wl-copy", "xclip", "xsel") or None.
     """
     for tool in ("wl-copy", "xclip", "xsel"):
-        if shutil.which(tool):
-            return tool
+        if not shutil.which(tool):
+            continue
+        # Wayland needs wl-paste as well for read/verify/auto-clear.
+        if tool == "wl-copy" and not shutil.which("wl-paste"):
+            continue
+        return tool
     return None
 
 
@@ -213,6 +217,8 @@ def schedule_clear_clipboard_detached(
     if tool is None:
         tool = _find_clipboard_tool()
     if tool is None:
+        return False
+    if tool == "wl-copy" and not shutil.which("wl-paste"):
         return False
 
     code = r"""
